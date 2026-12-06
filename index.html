@@ -104,6 +104,9 @@ ol.stops li.now{background:var(--chip);border-radius:8px}
 ol.stops li.now .num{background:#e67e22}
 ol.stops a.go{flex:none;text-decoration:none;font-size:20px;padding:6px 8px}
 .rec-ok{color:var(--good);font-size:13px;font-weight:600}
+.skip-tag{color:var(--warn);font-size:13px;font-weight:600}
+ol.stops li.skipped{opacity:.7}
+ol.stops li.skipped .num{background:var(--warn)}
 label.f{display:block;margin:12px 0}
 label.f > span{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}
 .banner{background:var(--chip);border-left:4px solid var(--warn);padding:8px 10px;border-radius:6px;font-size:14px;margin:8px 0}
@@ -1376,7 +1379,7 @@ const daySig = () => dayCustomers().map(c => `${c.id}:${(+c.lat).toFixed(6)},${(
 function saveRoute(){
   const r = S.result; if (!r || !S.day) return;
   store.set('route.' + S.day, {ids: r.order.map(c=>c.id), km: r.km, sec: r.sec, kmSheet: r.kmSheet, secSheet: r.secSheet,
-    road: r.road, ret: r.ret, mode: r.mode, geom: r.geom, cur: r.cur, curDate: new Date().toDateString(), sig: r.sig});
+    road: r.road, ret: r.ret, mode: r.mode, geom: r.geom, cur: r.cur, skip: r.skip || {}, curDate: new Date().toDateString(), sig: r.sig});
 }
 // returns true (restored), 'stale' (customers added / removed / moved since it was calculated) or false (nothing saved)
 function restoreRoute(){
@@ -1385,7 +1388,8 @@ function restoreRoute(){
   const byId = new Map(dayCustomers().map(c => [c.id, c]));
   const order = s.ids.map(id => byId.get(id));
   if (!s.sig || s.sig !== daySig() || order.some(c => !c)){ store.set('route.' + S.day, null); return 'stale'; }
-  S.result = Object.assign({}, s, {order, cur: s.curDate === new Date().toDateString() ? (s.cur || 0) : 0});
+  const today = s.curDate === new Date().toDateString();   // วันใหม่: เริ่มจุดแรก และล้าง "ยังไม่รับ"
+  S.result = Object.assign({}, s, {order, cur: today ? (s.cur || 0) : 0, skip: today ? (s.skip || {}) : {}});
   S.sel = new Set(s.ids);
   return true;
 }
@@ -1416,21 +1420,24 @@ const hm = sec => { const m = Math.round(sec/60); return m >= 60 ? `${Math.floor
 function renderResult(){
   const r = S.result; if (!r) return;
   const n = r.order.length, saveKm = r.kmSheet - r.km, cur = Math.min(r.cur || 0, n), c = r.order[cur], done = doneToday();
+  const skip = r.skip || {}, nSkip = r.order.filter(s => skip[s.id] && !done[s.id]).length;   // "ยังไม่รับ" จำไว้ในเครื่องนี้เท่านั้น
   const drive = c ? `
     <div class="drive">
       <div class="small">จุดที่ ${cur+1} จาก ${n}${cur ? ` · ผ่านมาแล้ว ${cur} จุด` : ''}</div>
       <div class="dn">${esc(c.name)}</div>
       <div class="small">${esc(c.zone)}${c.note?` · <span class="note">📝 ${esc(c.note)}</span>`:''}</div>
-      ${done[c.id] ? `<div class="rec-ok">✓ บันทึกแล้ว: ${esc(done[c.id])}</div>` : ''}
+      ${done[c.id] ? `<div class="rec-ok">✓ บันทึกแล้ว: ${esc(done[c.id])}</div>` : skip[c.id] ? '<div class="skip-tag">⏭ ยังไม่รับ (กดบันทึกส่งได้ถ้าเปลี่ยนใจ)</div>' : ''}
       <a class="navbtn" target="_blank" rel="noopener" href="${navUrl(c)}">🧭 นำทางไปจุดนี้ (GPS)</a>
       <div class="row">
         <button type="button" data-act="prev" ${cur ? '' : 'disabled'}>↶ ย้อน</button>
         ${done[c.id] ? `<button type="button" class="primary" data-act="next" style="flex:1">ไปจุดถัดไป →</button>`
                      : `<button type="button" class="primary" data-act="rec" style="flex:1">📝 ถึงแล้ว บันทึกการส่ง</button>`}
       </div>
+      ${done[c.id] ? '' : '<button type="button" data-act="skip" style="width:100%;margin-top:8px">⏭ ยังไม่รับ ข้ามไปบ้านถัดไป</button>'}
     </div>` : `
     <div class="drive">
-      <div class="dn">ส่งครบ ${n} จุดแล้ว 🎉</div>
+      <div class="dn">ไปครบ ${n} จุดแล้ว 🎉</div>
+      ${nSkip ? `<div class="skip-tag">⏭ ยังไม่รับ ${nSkip} บ้าน (แตะชื่อในรายการด้านล่างเพื่อย้อนไปบ้านนั้น)</div>` : ''}
       ${r.ret ? `<a class="navbtn" target="_blank" rel="noopener" href="${navUrl(FACTORY)}">🧭 นำทางกลับโรงงาน (GPS)</a>` : ''}
       <div class="row"><button type="button" data-act="prev">↶ ย้อน</button><button type="button" data-act="reset">เริ่มรอบใหม่</button></div>
     </div>`;
@@ -1444,7 +1451,7 @@ function renderResult(){
     ${r.mode !== 'order' && saveKm > 0.05 ? `<p class="save">สั้นกว่าวิ่งตามลำดับในรายการ ${saveKm.toFixed(1)} กม. · ขับน้อยลงราว ${hm(r.secSheet - r.sec)}</p>` : ''}
     ${r.road ? '' : '<div class="banner">เชื่อมต่อระบบคำนวณถนนไม่ได้ ระยะทางบางช่วงเป็นค่าประมาณจากเส้นตรง กด “คำนวณเส้นทาง” อีกครั้งเมื่อมีสัญญาณ ระบบจะดึงเฉพาะส่วนที่ขาด</div>'}
     <h3>ลำดับการส่ง <span class="small">(แตะเพื่อข้ามไปจุดนั้น)</span></h3>
-    <ol class="stops">${r.order.map((s,i)=>`<li data-i="${i}" class="${done[s.id]?'done':i===cur?'now':''}"><span class="num">${done[s.id]?'✓':i+1}</span><div style="flex:1;min-width:0"><div class="n">${esc(s.name)}</div><div class="small">${done[s.id] ? `<span class="rec-ok">${esc(done[s.id])}</span>` : esc(s.zone) + (s.note?` · <span class="note">📝 ${esc(s.note)}</span>`:'')}</div></div><a class="go" target="_blank" rel="noopener" href="${navUrl(s)}" aria-label="นำทางไป ${esc(s.name)}">🧭</a></li>`).join('')}</ol>`;
+    <ol class="stops">${r.order.map((s,i)=>`<li data-i="${i}" class="${done[s.id]?'done':i===cur?'now':skip[s.id]?'skipped':''}"><span class="num">${done[s.id]?'✓':skip[s.id]?'⏭':i+1}</span><div style="flex:1;min-width:0"><div class="n">${esc(s.name)}</div><div class="small">${done[s.id] ? `<span class="rec-ok">${esc(done[s.id])}</span>` : skip[s.id] ? '<span class="skip-tag">ยังไม่รับ</span>' : esc(s.zone) + (s.note?` · <span class="note">📝 ${esc(s.note)}</span>`:'')}</div></div><a class="go" target="_blank" rel="noopener" href="${navUrl(s)}" aria-label="นำทางไป ${esc(s.name)}">🧭</a></li>`).join('')}</ol>`;
 }
 function setCur(i){
   const r = S.result; if (!r) return;
@@ -1459,7 +1466,8 @@ $('#result').onclick = e => {
   if (b && b.dataset.act === 'rec') openRec(r.order[r.cur || 0], 'route');
   else if (b && b.dataset.act === 'next') setCur((r.cur || 0) + 1);
   else if (b && b.dataset.act === 'prev') setCur((r.cur || 0) - 1);
-  else if (b && b.dataset.act === 'reset') setCur(0);
+  else if (b && b.dataset.act === 'skip'){ const c = r.order[r.cur || 0]; if (c){ r.skip = Object.assign({}, r.skip, {[c.id]: true}); setCur((r.cur || 0) + 1); } }
+  else if (b && b.dataset.act === 'reset'){ r.skip = {}; setCur(0); }
   else if (li) setCur(+li.dataset.i);
 };
 
