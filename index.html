@@ -105,6 +105,8 @@ ol.stops li.now .num{background:#e67e22}
 ol.stops a.go{flex:none;text-decoration:none;font-size:20px;padding:6px 8px}
 .rec-ok{color:var(--good);font-size:13px;font-weight:600}
 .skip-tag{color:var(--warn);font-size:13px;font-weight:600}
+/* ปุ่ม "ยังไม่รับ" สีเหลืองให้เห็นชัด (สีเดียวกันทั้งโหมดสว่างและมืด) */
+button.skipbtn{width:100%;margin-top:8px;background:#f5c400;color:#1a1a1a;border-color:#d9ad00;font-weight:700}
 ol.stops li.skipped{opacity:.7}
 ol.stops li.skipped .num{background:var(--warn)}
 label.f{display:block;margin:12px 0}
@@ -1433,7 +1435,7 @@ function renderResult(){
         ${done[c.id] ? `<button type="button" class="primary" data-act="next" style="flex:1">ไปจุดถัดไป →</button>`
                      : `<button type="button" class="primary" data-act="rec" style="flex:1">📝 ถึงแล้ว บันทึกการส่ง</button>`}
       </div>
-      ${done[c.id] ? '' : '<button type="button" data-act="skip" style="width:100%;margin-top:8px">⏭ ยังไม่รับ ข้ามไปบ้านถัดไป</button>'}
+      ${done[c.id] ? '' : '<button type="button" class="skipbtn" data-act="skip">⏭ ยังไม่รับ ข้ามไปบ้านถัดไป</button>'}
     </div>` : `
     <div class="drive">
       <div class="dn">ไปครบ ${n} จุดแล้ว 🎉</div>
