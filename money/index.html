@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>บัญชีวราดา</title>
+<meta name="claude:search" content="ตัวอย่างแอปบัญชีรายรับรายจ่ายบนมือถือ แยกโรงงานกับส่วนตัว และแยกเงินเป็นสามกระปุก เงินสด บัญชีโอน และออม บันทึกรายรับ รายจ่าย และย้ายเงินระหว่างกระปุก ค้นหาลูกค้าจากชื่อคนโอนได้ บิลบอกว่าเป็นลูกค้าวันไหน มีหน้าบิลเชื่อที่ติดตามสถานะยังไม่จ่าย จ่ายบางส่วน และจ่ายแล้ว ใส่เลขที่บิลทีหลังและแนบรูปบิลได้ และหน้าสรุปพร้อมกราฟวงกลมกับกราฟแท่งรายเดือน ใช้ข้อมูลสมมติ คล้ายแอปสมุดบัญชีรายรับรายจ่าย">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday money tool for an older owner: calm, large, clear
+   IDEA the shop's paper ledger and carbon bill book, made into a phone app that matches the water-delivery app
+   PICTURE the working app itself: entry form, bill cards that look like torn bill slips, a donut of where money went
+   COLOUR water-app blue leads; green = money in, red = money out, amber = bills still owed
+   TYPE IBM Plex Sans Thai throughout, heavy weights for amounts
+   LAYOUT one phone-width column with a fixed bottom tab bar; wider screens centre it */
+:root{color-scheme:light dark;--bg:light-dark(#eef3f7,#0c141b);--card:light-dark(#ffffff,#16222c);--ink:light-dark(#11202b,#e8f0f6);--mut:light-dark(#5b6b78,#93a4b2);--line:light-dark(#d6e0e8,#26343f);--acc:light-dark(#0a7bc2,#4fb0ef);--acc-ink:light-dark(#fff,#06121b);--in:light-dark(#1a8a4a,#4cc47f);--out:light-dark(#c0392b,#ff7a6b);--warn:light-dark(#b26a00,#f0a840);--warn-bg:light-dark(#fff4e0,#3a2a10);--paper:light-dark(#fffdf6,#1d2a22)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+.app{max-width:520px;margin:0 auto;min-height:100%;padding:0 16px 96px}
+header{padding:18px 0 8px}
+h1{font-size:30px;line-height:1.1;margin:0;font-weight:700;letter-spacing:-.01em}
+.note{font-size:13px;color:var(--mut);margin:4px 0 0}
+h2{font-size:20px;margin:22px 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:4px;background:var(--line);padding:4px;border-radius:12px;margin-bottom:10px}
+.seg button{border:0;background:transparent;color:var(--ink);font:inherit;font-weight:600;min-height:44px;border-radius:9px;cursor:pointer}
+.seg button.on{background:var(--card);box-shadow:0 1px 2px rgb(0 0 0/.15)}
+.seg.kind button.on[data-v=in]{background:var(--in);color:#fff}
+.seg.kind button.on[data-v=out]{background:var(--out);color:#fff}
+.seg.kind button.on[data-v=move]{background:var(--acc);color:var(--acc-ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 12px}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;padding:8px 14px;border-radius:999px;min-height:44px;cursor:pointer}
+.chip.on{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 14%,var(--card));font-weight:700}
+label.f{display:block;font-size:14px;color:var(--mut);margin:8px 0 4px}
+input,select{font:inherit;font-size:16px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);min-height:46px}
+input:focus-visible,select:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.amt{font-size:32px;font-weight:700;text-align:right}
+.row{display:flex;gap:8px;align-items:end}
+.row>*{flex:1}
+.big{width:100%;border:0;border-radius:12px;min-height:54px;font:inherit;font-size:18px;font-weight:700;background:var(--acc);color:var(--acc-ink);cursor:pointer;margin-top:12px}
+.big.alt{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.move{display:flex;align-items:center;justify-content:space-between;gap:8px;font-weight:700;font-size:18px;padding:6px 0}
+.move button{font:inherit;font-size:15px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;min-height:44px;padding:0 12px;cursor:pointer}
+ul.list{list-style:none;margin:0;padding:0}
+ul.list li{display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+ul.list li:last-child{border-bottom:0}
+.li-main{flex:1}
+.li-t{font-weight:600}
+.li-s{font-size:13px;color:var(--mut)}
+.m{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.m.in{color:var(--in)}.m.out{color:var(--out)}.m.mv{color:var(--mut)}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:6px;padding:1px 6px;color:var(--mut);white-space:nowrap}
+.void{opacity:.45}.void .m{text-decoration:line-through}
+.link{border:0;background:none;color:var(--acc);font:inherit;font-size:14px;cursor:pointer;padding:6px 0;min-height:36px}
+.date{font-size:13px;font-weight:700;color:var(--mut);padding:12px 0 2px}
+.bill{position:relative;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:12px 14px 12px 18px;margin-bottom:10px;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;width:100%;text-align:left;font:inherit;color:var(--ink)}
+.bill::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:6px;border-radius:0 4px 4px 0;background:var(--st)}
+.bill .no{font-size:13px;color:var(--mut)}
+.bill .nm{font-weight:700;font-size:17px}
+.bill .tot{font-size:20px;font-weight:700;text-align:right;white-space:nowrap}
+.pill{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:999px;background:color-mix(in srgb,var(--st) 16%,transparent);color:var(--st);white-space:nowrap}
+.st-un{--st:var(--out)}.st-part{--st:var(--warn)}.st-paid{--st:var(--in)}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fig1{grid-column:1/-1}
+.fv{font-size:clamp(24px,7vw,34px);font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.fig1 .fv{font-size:clamp(30px,9vw,44px)}
+.fl{font-size:14px;color:var(--mut)}
+.donut{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center}
+.donut svg{width:150px;height:150px}
+.bars .b{margin:8px 0}
+.bars .bh{display:flex;justify-content:space-between;gap:8px;font-size:15px}
+.bars .bt{height:10px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:3px}
+.bars .bt i{display:block;height:100%;border-radius:5px}
+.cols{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;height:170px;align-items:end;padding-top:6px}
+.col{display:flex;flex-direction:column;align-items:center;height:100%;justify-content:end}
+.col .pair{display:flex;gap:3px;align-items:end;height:130px;width:100%;justify-content:center}
+.col .pair i{display:block;width:40%;max-width:18px;border-radius:4px 4px 0 0}
+.col span{font-size:13px;color:var(--mut);margin-top:4px}
+.col.on span{color:var(--ink);font-weight:700}
+.legend{display:flex;gap:16px;font-size:14px;color:var(--mut);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+nav .in{max-width:520px;margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+nav button{border:0;background:none;color:var(--mut);font:inherit;font-size:15px;font-weight:600;min-height:60px;cursor:pointer;border-top:3px solid transparent}
+nav button.on{color:var(--acc);border-top-color:var(--acc)}
+.sheet{position:fixed;inset:0;background:rgb(0 0 0/.45);display:none;align-items:flex-end;justify-content:center;z-index:9}
+.sheet.open{display:flex}
+.sheet .box{background:var(--bg);width:100%;max-width:520px;max-height:92%;overflow:auto;border-radius:18px 18px 0 0;padding:16px}
+.paper{background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:16px;font-size:15px}
+.paper .ph{display:flex;justify-content:space-between;gap:8px;border-bottom:2px solid var(--ink);padding-bottom:8px;margin-bottom:8px}
+.paper table{width:100%;border-collapse:collapse}
+.paper td{padding:4px 0;border-bottom:1px dashed var(--line)}
+.paper td:last-child{text-align:right;white-space:nowrap}
+.paper .sum td{font-weight:700;border-bottom:0;padding-top:8px}
+.msg{font-size:14px;color:var(--out);min-height:20px;margin-top:6px}
+.qty{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ok{background:color-mix(in srgb,var(--in) 14%,var(--card));border:1px solid var(--in);border-radius:10px;padding:10px;font-weight:600;margin-top:10px}
+.catrow{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}
+.catrow span{flex:1}
+.catrow button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:8px;min-width:44px;min-height:40px;font:inherit;cursor:pointer}
+.empty{color:var(--mut);text-align:center;padding:20px 0}
+.pots{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.pv{font-size:clamp(17px,5vw,22px);font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pv.neg{color:var(--out)}
+.pd{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.seg.pot button{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;min-height:60px;font-size:15px}
+.pe{font-size:20px}
+.swaprow{text-align:center;margin:-4px 0 4px}
+@media(max-width:380px){.donut{grid-template-columns:1fr;justify-items:center}.figs{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){.bars .bt i,.col .pair i{transition:width .35s,height .35s}}
+</style>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1a8a4a">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="บัญชีวราดา">
+</head>
+<body>
+<div class="app">
+  <header>
+    <h1>บัญชีวราดา</h1>
+    <p class="note">ตัวอย่างหน้าตาแอป · ใช้ข้อมูลสมมติ ยังไม่ได้เชื่อมกับ Google Sheets กดลองได้ทุกปุ่ม</p>
+  </header>
+  <main id="main"></main>
+</div>
+<nav><div class="in">
+  <button type="button" data-tab="rec" class="on">บันทึก</button>
+  <button type="button" data-tab="bill">บิลเชื่อ</button>
+  <button type="button" data-tab="sum">สรุป</button>
+  <button type="button" data-tab="set">หมวด</button>
+</div></nav>
+<div class="sheet" id="sheet"><div class="box" id="sheetBox"></div></div>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const baht = n => (n < 0 ? '−' : '') + '฿' + Math.abs(Math.round(n)).toLocaleString('th-TH');
+const MON = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const NOW = new Date(), TODAY = ymd(NOW);
+const thDate = s => { const [y,m,d] = s.split('-').map(Number); return `${d} ${MON[m-1]} ${String(y+543).slice(2)}`; };
+const monLabel = s => { const [y,m] = s.split('-').map(Number); return `${MON[m-1]} ${String(y+543).slice(2)}`; };
+const W = {factory:'โรงงาน', personal:'ส่วนตัว'};
+// กระปุก = เงินอยู่ที่ไหน (คนละเรื่องกับ "เป็นของโรงงานหรือส่วนตัว")
+const POT = {cash:'💵 เงินสด', bank:'📱 บัญชีโอน', save:'🐷 ออม'}, PE = {cash:'💵', bank:'📱', save:'🐷'}, PN = {cash:'เงินสด', bank:'บัญชีโอน', save:'ออม'};
+const START = {cash: 8000, bank: 12000, save: 30000};   // ยอดตั้งต้นสมมติ ก่อนรายการแรก
+const defPot = w => w === 'personal' ? 'bank' : 'cash';   // นิสัยเจ้าของ: ส่วนตัวใช้เงินโอน โรงงานใช้เงินสด
+const potBtns = (key, cur) => Object.keys(POT).map(p => `<button type="button" data-${key}="${p}" class="${cur===p?'on':''}" aria-pressed="${cur===p}"><span class="pe">${PE[p]}</span>${PN[p]}</button>`).join('');
+const COLORS = ['#0a7bc2','#e07b00','#1a8a4a','#c0392b','#7a4fd0','#0f9a9a','#b0882b','#d04f8f','#6b7a89','#3c5fa8'];
+
+const cats = {
+  factory: {out:['ค่าไฟ','ค่าน้ำประปา','ค่าแรง','ขวด/ฝา/ฉลาก','อุปกรณ์','ซ่อมรถ','ซ่อมเครื่อง','อื่นๆ'], in:['ขายหน้าโรงงาน','อื่นๆ']},
+  personal: {out:['อาหาร','ของใช้ในบ้าน','ค่าเดินทาง','สุขภาพ','ครอบครัว','อื่นๆ'], in:['เงินเดือน','อื่นๆ']}
+};
+const AUTO_IN = 'ขายน้ำ', AUTO_OUT = ['น้ำมัน','ค่าข้าว'];
+
+// ---------- sample data: six months up to today ----------
+let seed = 7; const rnd = (a, b) => { seed = seed * 16807 % 2147483647; return a + (seed % 1000) / 1000 * (b - a); };
+const R = (a, b) => Math.round(rnd(a, b) / 10) * 10;
+const E = []; let nid = 1;
+// pot = กระปุกที่เงินเข้าหรือออก; ย้ายเงิน: pot = ต้นทาง, to = ปลายทาง (ไม่มีโรงงาน/ส่วนตัว)
+const add = (date, wallet, kind, cat, amount, pot, note = '', extra = {}) => { if (date <= TODAY) E.push(Object.assign({id: nid++, date, wallet, kind, cat, amount, pot, note}, extra)); };
+for (let k = 5; k >= 0; k--){
+  const d0 = new Date(NOW.getFullYear(), NOW.getMonth() - k, 1), y = d0.getFullYear(), m = d0.getMonth();
+  const day = n => `${y}-${pad(m+1)}-${pad(n)}`;
+  [3, 10, 17, 24].forEach(n => {
+    const sale = R(8800, 12400), tr = R(sale * .35, sale * .45);
+    add(day(n), 'factory', 'in', AUTO_IN, sale - tr, 'cash', 'จ่ายสด + รับชำระสด ทั้งสัปดาห์', {auto: true});
+    add(day(n), 'factory', 'in', AUTO_IN, tr, 'bank', 'โอน + รับชำระโอน ทั้งสัปดาห์', {auto: true});
+    add(day(n), 'factory', 'out', 'น้ำมัน', R(1150, 1650), 'cash', '', {auto: true});
+    add(day(n), 'factory', 'out', 'ค่าข้าว', R(300, 420), 'cash', '', {auto: true});
+    add(day(n+1), 'factory', 'in', 'ขายหน้าโรงงาน', R(700, 1500), 'cash');
+    add(day(n+2), 'personal', 'out', 'อาหาร', R(1100, 1800), 'bank', 'ตลาด');
+  });
+  add(day(5), 'factory', 'out', 'ค่าไฟ', R(3800, 4700), 'bank', 'การไฟฟ้า');
+  add(day(6), 'factory', 'out', 'ค่าน้ำประปา', R(520, 760), 'bank');
+  add(day(15), 'factory', 'out', 'ค่าแรง', 4500, 'cash', 'ครึ่งเดือนแรก');
+  add(day(28), 'factory', 'out', 'ค่าแรง', 4500, 'cash', 'ครึ่งเดือนหลัง');
+  add(day(8), 'factory', 'out', 'ขวด/ฝา/ฉลาก', R(2400, 4200), 'bank');
+  if (k % 2 === 0) add(day(12), 'factory', 'out', 'อุปกรณ์', R(600, 2200), 'cash', 'ไส้กรอง');
+  if (k === 3) add(day(19), 'factory', 'out', 'ซ่อมรถ', 2850, 'cash', 'เปลี่ยนยาง');
+  if (k === 1) add(day(21), 'factory', 'out', 'ซ่อมเครื่อง', 1900, 'cash', 'ปั๊มน้ำ');
+  add(day(9), 'personal', 'out', 'ของใช้ในบ้าน', R(500, 1300), 'bank');
+  add(day(20), 'personal', 'out', 'ค่าเดินทาง', R(300, 700), 'bank');
+  add(day(25), 'personal', 'out', 'ครอบครัว', 3000, 'cash', 'ค่าเทอมหลาน');
+  if (k % 3 === 1) add(day(14), 'personal', 'out', 'สุขภาพ', R(400, 1500), 'bank', 'หาหมอ');
+  if (k % 2 === 1) add(day(16), 'personal', 'in', 'อื่นๆ', R(300, 900), 'cash', 'ขายของเก่า');
+  if (k === 2) add(day(26), 'personal', 'out', 'ครอบครัว', 4000, 'save', 'ซื้อของขวัญ ใช้เงินออม');
+  add(day(18), '', 'move', 'ย้ายเงิน', 6000, 'cash', 'เก็บออม', {to: 'save'});
+}
+const DAYS = ['จันทร์','อังคาร','พุธ','เสาร์','อาทิตย์'];
+const CUST = {   // รายชื่อสมมติ แยกตามวันส่ง
+  'จันทร์': ['บ้านเลขที่ 18/2','บ้านเลขที่ 205','ร้านก๋วยเตี๋ยวเจ๊หน่อย'],
+  'อังคาร': ['บ้านเลขที่ 41','หอพักสวนสัก'],
+  'พุธ': ['บ้านเลขที่ 7/9','ร้านกาแฟหน้าวัด','บ้านเลขที่ 112'],
+  'เสาร์': ['บ้านเลขที่ 3/1','ร้านข้าวมันไก่'],
+  'อาทิตย์': ['บ้านเลขที่ 88','บ้านเลขที่ 150/4']
+};
+// ชื่อที่ลูกค้าใช้โอน (สมมติ) — ในแอปจริงเก็บกับข้อมูลลูกค้า ใส่ได้หลายชื่อ ทั้งสองแอปใช้ชุดเดียวกัน
+const PAYN = {
+  'บ้านเลขที่ 205': ['สมชาย ทองดี'],
+  'ร้านก๋วยเตี๋ยวเจ๊หน่อย': ['นิตยา ศรีสุข', 'ร้านเจ๊หน่อย'],
+  'หอพักสวนสัก': ['บจก. สวนสักแมนชั่น', 'วิภา ใจงาม'],
+  'ร้านกาแฟหน้าวัด': ['ธนพล แก้วมณี'],
+  'บ้านเลขที่ 7/9': ['ประเสริฐ บุญมา']
+};
+const payNames = c => PAYN[c] || [];
+const openOf = c => B.filter(b => b.cust === c && status(b) !== 'paid').sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);   // เก่าสุดก่อน
+const owedOf = c => openOf(c).reduce((s, b) => s + total(b) - paid(b), 0);
+const custDay = c => DAYS.find(d => CUST[d].includes(c)) || '';   // วันส่งของลูกค้า
+// ยอดในแต่ละกระปุก นับทุกรายการจนถึงวันที่ until (รวมวันนั้น)
+const bal = (until = TODAY) => {
+  const r = Object.assign({}, START);
+  E.forEach(e => {
+    if (e.void || e.date > until) return;
+    if (e.kind === 'in') r[e.pot] += e.amount;
+    else if (e.kind === 'out') r[e.pot] -= e.amount;
+    else { r[e.pot] -= e.amount; r[e.to] += e.amount; }
+  });
+  return r;
+};
+const PRICE = {crate:45, tank:25, p350:24, p250:23}, PNAME = {crate:'ลัง', tank:'ถัง', p350:'แพ็ค 350 มล.', p250:'แพ็ค 250 มล.'};
+const back = n => ymd(new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() - n));
+let bid = 1;
+const B = [   // auto = มาจากการส่งแบบ "เชื่อ" ในแอปส่งน้ำ (ยังไม่มีเลขที่จนกว่าจะใส่)
+  {no:'', auto:true, cust:CUST['จันทร์'][0], date:back(1), q:{crate:4, tank:2}, pays:[]},
+  {no:'0147', auto:true, cust:CUST['จันทร์'][2], date:back(3), q:{crate:10}, pays:[{date:back(1), amount:200, how:'สด'}]},
+  {no:'0148', auto:true, cust:CUST['จันทร์'][0], date:back(2), q:{crate:2, tank:3}, pays:[]},
+  {no:'0145', cust:CUST['อังคาร'][1], date:back(6), q:{tank:12, p350:2}, pays:[]},
+  {no:'', auto:true, cust:CUST['จันทร์'][1], date:back(8), q:{crate:3}, pays:[{date:back(2), amount:135, how:'โอน'}]},
+  {no:'0141', auto:true, cust:CUST['พุธ'][1], date:back(12), q:{crate:6, p250:3}, pays:[{date:back(5), amount:150, how:'สด'}]},
+  {no:'0139', cust:CUST['อังคาร'][0], date:back(15), q:{tank:5}, pays:[]},
+  {no:'0136', auto:true, cust:CUST['พุธ'][0], date:back(20), q:{crate:5, tank:4}, pays:[{date:back(13), amount:325, how:'สด'}]}
+].map(b => Object.assign({id: bid++, photo: null}, b));
+const billNo = b => b.no ? `เลขที่ ${esc(b.no)}` : '<span style="color:var(--warn);font-weight:700">ยังไม่ใส่เลขที่บิล</span>';
+const total = b => Object.keys(b.q).reduce((s, k) => s + b.q[k] * PRICE[k], 0);
+const paid = b => b.pays.reduce((s, p) => s + p.amount, 0);
+const status = b => { const p = paid(b), t = total(b); return p >= t ? 'paid' : p > 0 ? 'part' : 'un'; };
+const stLabel = b => { const s = status(b), left = total(b) - paid(b); return s === 'paid' ? 'จ่ายแล้ว' : s === 'part' ? `จ่ายแล้วบางส่วน เหลือ ${baht(left)}` : 'ยังไม่จ่าย'; };
+const items = b => Object.keys(b.q).filter(k => b.q[k]).map(k => `${PNAME[k]} ${b.q[k]}`).join(' · ');
+
+// ---------- state ----------
+const S = {tab:'rec', wallet:'factory', kind:'out', cat:'', pot:'cash', mvFrom:'cash', mvTo:'save', bf:'open', bday:'all', bq:'', month:TODAY.slice(0,7), sw:'all', setW:'factory', setK:'out', flash:''};
+const months = [...Array(6)].map((_, i) => { const d = new Date(NOW.getFullYear(), NOW.getMonth() - 5 + i, 1); return `${d.getFullYear()}-${pad(d.getMonth()+1)}`; });
+
+// ---------- views ----------
+function viewRec(){
+  const isMove = S.kind === 'move';
+  const list = isMove ? [] : (cats[S.wallet][S.kind] || []);
+  if (!isMove && !list.includes(S.cat)) S.cat = list[0] || '';
+  const b = bal();
+  const recent = E.filter(e => e.date >= back(9)).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  let lastD = '';
+  return `<div class="card pots" aria-label="เงินในกระปุกตอนนี้">${Object.keys(POT).map(p => `<div><div class="pv ${b[p]<0?'neg':''}">${baht(b[p])}</div><div class="fl">${POT[p]}</div></div>`).join('')}
+    <div class="fl" style="grid-column:1/-1;margin-top:-2px">เงินในกระปุกตอนนี้</div></div>
+  <div class="card">
+    <div class="seg kind" role="group" aria-label="ประเภท">${[['in','รายรับ'],['out','รายจ่าย'],['move','ย้ายเงิน']].map(([v,t]) => `<button type="button" data-v="${v}" data-k="${v}" class="${S.kind===v?'on':''}">${t}</button>`).join('')}</div>
+    ${isMove ? `<label class="f">ย้ายจากกระปุก</label><div class="seg pot" role="group" aria-label="ย้ายจากกระปุก">${potBtns('mf', S.mvFrom)}</div>
+      <div class="swaprow"><button type="button" class="link" id="swap">⇅ สลับทาง</button></div>
+      <label class="f">ไปที่กระปุก</label><div class="seg pot" role="group" aria-label="ไปที่กระปุก">${potBtns('mt', S.mvTo)}</div>
+      <p class="note" style="margin:0 0 6px">ย้ายเงินไม่นับเป็นรายรับหรือรายจ่าย กราฟจะไม่เพี้ยน เช่น เก็บเงินสดเข้ากระปุกออม</p>`
+    : `<label class="f">เป็นของ</label><div class="seg" role="group" aria-label="เป็นของ">${['factory','personal'].map(w => `<button type="button" data-w="${w}" class="${S.wallet===w?'on':''}">${W[w]}</button>`).join('')}</div>
+      <label class="f">หมวด</label><div class="chips">${list.map(c => `<button type="button" class="chip ${S.cat===c?'on':''}" data-c="${esc(c)}">${esc(c)}</button>`).join('')}</div>
+      <label class="f">${S.kind==='in'?'เงินเข้ากระปุก':'จ่ายจากกระปุก'}</label><div class="seg pot" role="group" aria-label="กระปุก">${potBtns('pot', S.pot)}</div>`}
+    <label class="f" for="amt">จำนวนเงิน (บาท)</label>
+    <input id="amt" class="amt" inputmode="decimal" placeholder="0">
+    <div class="row"><div><label class="f" for="dt">วันที่</label><input id="dt" type="date" value="${TODAY}" max="${TODAY}"></div>
+      <div><label class="f" for="nt">หมายเหตุ</label><input id="nt" placeholder="ไม่ใส่ก็ได้"></div></div>
+    <button type="button" class="big" id="save">บันทึก${S.kind==='move'?'การย้ายเงิน':S.kind==='in'?'รายรับ':'รายจ่าย'}</button>
+    <div class="msg" id="msg"></div>
+    ${S.flash ? `<div class="ok">${esc(S.flash)}</div>` : ''}
+  </div>
+  <h2>รายการล่าสุด</h2>
+  <div class="card"><ul class="list">${recent.map(e => {
+    const head = e.date !== lastD ? `<li class="date" style="border:0">${thDate(e.date)}</li>` : ''; lastD = e.date;
+    const cls = e.kind === 'in' ? 'in' : e.kind === 'out' ? 'out' : 'mv';
+    const sign = e.kind === 'in' ? '+' : e.kind === 'out' ? '−' : '⇄ ';
+    const title = e.kind === 'move' ? `ย้ายเงิน ${POT[e.pot]} → ${POT[e.to]}` : esc(e.cat);
+    return head + `<li class="${e.void?'void':''}"><div class="li-main"><div class="li-t">${title}</div>
+      <div class="li-s">${e.kind==='move'?'<span class="tag">ย้าย</span>':`<span class="tag">${W[e.wallet]}</span> <span class="tag">${POT[e.pot]}</span>`} ${e.auto?'<span class="tag">จากแอปส่งน้ำ</span> ':''}${esc(e.note||'')}</div></div>
+      <div style="text-align:right"><div class="m ${cls}">${sign}${baht(e.amount).replace('−','')}</div>
+      ${e.auto ? '' : `<button type="button" class="link" data-void="${e.id}">${e.void?'เอากลับมา':'ยกเลิก'}</button>`}</div></li>`;
+  }).join('')}</ul></div>`;
+}
+
+function viewBill(){
+  const q = S.bq.trim();
+  const byPay = b => q ? payNames(b.cust).find(n => n.includes(q)) : '';
+  const list = B.filter(b => (S.bf === 'all' || (S.bf === 'open' ? status(b) !== 'paid' : status(b) === S.bf)) && (S.bday === 'all' || custDay(b.cust) === S.bday) && (!q || b.cust.includes(q) || b.no.includes(q) || custDay(b.cust).includes(q) || byPay(b)))
+    // ยังไม่ใส่เลขที่ (บิลใหม่) ขึ้นก่อน แล้วเลขบิลมากอยู่บน
+    .sort((a, b) => (!b.no - !a.no) || (Number(b.no) - Number(a.no)) || b.date.localeCompare(a.date));
+  const open = B.filter(b => status(b) !== 'paid'), owed = open.reduce((s, b) => s + total(b) - paid(b), 0);
+  return `<div class="card figs"><div class="fig1"><div class="fv" style="color:var(--warn)">${baht(owed)}</div><div class="fl">ค้างรับทั้งหมด จาก ${open.length} บิล</div></div></div>
+  <div class="seg" role="group" aria-label="สถานะบิล">${[['open','ค้างรับ'],['part','บางส่วน'],['paid','จ่ายแล้ว'],['all','ทั้งหมด']].map(([v,t]) => `<button type="button" data-bf="${v}" class="${S.bf===v?'on':''}">${t}</button>`).join('')}</div>
+  <div class="chips" role="group" aria-label="วันส่ง" style="margin:0 0 10px">${[['all','ทุกวัน'], ...DAYS.map(d => [d, d])].map(([v,t]) => `<button type="button" class="chip ${S.bday===v?'on':''}" data-bday="${v}" aria-pressed="${S.bday===v}">${t}</button>`).join('')}</div>
+  <input id="bq" type="search" placeholder="ค้นหาชื่อ วันส่ง หรือเลขที่บิล" aria-label="ค้นหาชื่อลูกค้า ชื่อคนโอน วันส่ง หรือเลขที่บิล" value="${esc(S.bq)}" style="margin-bottom:4px">
+  <p class="note" style="margin:0 0 10px">เงินโอนเข้ามาเป็นชื่อที่ไม่รู้จัก? พิมพ์ชื่อคนโอนเพื่อดูว่าเป็นลูกค้าบ้านไหน ลองพิมพ์ "นิตยา" หรือ "วิภา"</p>
+  ${list.map(b => { const pn = !b.cust.includes(q) && byPay(b); return `<button type="button" class="bill st-${status(b)}" data-bill="${b.id}">
+      <div><div class="no">${billNo(b)} · ${thDate(b.date)}</div><div class="nm">${esc(b.cust)}</div><div class="li-s" style="font-weight:600;color:var(--ink)">ลูกค้าวัน${esc(custDay(b.cust)) || 'ไม่ระบุ'}</div>${pn ? `<div class="li-s" style="color:var(--acc);font-weight:600">โอนในชื่อ "${esc(pn)}"</div>` : ''}<div class="li-s">${esc(items(b))}</div></div>
+      <div><div class="tot">${baht(total(b))}</div></div>
+      <div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="pill">${stLabel(b)}</span>${status(b) !== 'paid' && openOf(b.cust).length > 1 ? `<span class="tag" style="color:var(--warn);border-color:var(--warn);font-weight:700">ลูกค้านี้ค้าง ${openOf(b.cust).length} บิล รวม ${baht(owedOf(b.cust))}</span>` : ''}${b.auto?'<span class="tag">จากแอปส่งน้ำ</span>':''}${b.photo?'<span class="tag">มีรูปบิล</span>':''}</div></button>`; }).join('') || '<p class="empty">ไม่มีบิลในกลุ่มนี้</p>'}
+  <button type="button" class="big alt" id="newBill">+ บันทึกบิลเชื่อเอง</button>
+  <p class="note">ตอนส่ง คนขับกด "เชื่อ" ในแอปส่งน้ำเหมือนเดิม ไม่ต้องกรอกอะไรเพิ่ม บิลจะมาขึ้นที่หน้านี้เอง แล้วค่อยแตะบิลเพื่อใส่เลขที่และถ่ายรูปบิลทีหลัง ปุ่มด้านบนไว้สำหรับบิลที่ไม่ได้มาจากการส่ง</p>`;
+}
+
+function monthTotals(month, w){
+  const r = {in:0, out:0, byOut:{}, byIn:{}};
+  E.filter(e => !e.void && e.date.slice(0,7) === month).forEach(e => {
+    if (e.kind === 'move') return;   // ย้ายระหว่างกระปุก ไม่ใช่รายรับหรือรายจ่าย
+    if (w !== 'all' && e.wallet !== w) return;
+    const key = w === 'all' && e.wallet === 'personal' ? `${e.cat} (ส่วนตัว)` : e.cat;
+    if (e.kind === 'in'){ r.in += e.amount; r.byIn[key] = (r.byIn[key]||0) + e.amount; }
+    else { r.out += e.amount; r.byOut[key] = (r.byOut[key]||0) + e.amount; }
+  });
+  return r;
+}
+function donut(rows, sum){
+  let a = 0; const C = 2 * Math.PI * 52;
+  return `<svg viewBox="0 0 140 140" role="img" aria-label="สัดส่วนรายจ่าย"><circle cx="70" cy="70" r="52" fill="none" stroke="var(--line)" stroke-width="22"/>
+    ${rows.map(([, v], i) => { const len = v / sum * C, s = `<circle cx="70" cy="70" r="52" fill="none" stroke="${COLORS[i%COLORS.length]}" stroke-width="22" stroke-dasharray="${len} ${C-len}" stroke-dashoffset="${-a}" transform="rotate(-90 70 70)"/>`; a += len; return s; }).join('')}
+    <text x="70" y="66" text-anchor="middle" font-size="12" fill="var(--mut)">รายจ่าย</text>
+    <text x="70" y="84" text-anchor="middle" font-size="15" font-weight="700" fill="var(--ink)">${baht(sum)}</text></svg>`;
+}
+function bars(obj, color){
+  const rows = Object.entries(obj).sort((a, b) => b[1] - a[1]), max = rows.length ? rows[0][1] : 1;
+  return rows.map(([k, v], i) => `<div class="b"><div class="bh"><span>${esc(k)}</span><span class="m">${baht(v)}</span></div>
+    <div class="bt"><i style="width:${v/max*100}%;background:${color || COLORS[i%COLORS.length]}"></i></div></div>`).join('') || '<p class="empty">ไม่มีรายการ</p>';
+}
+function viewSum(){
+  const t = monthTotals(S.month, S.sw), net = t.in - t.out;
+  const [yy, mm] = S.month.split('-').map(Number), isNow = S.month === TODAY.slice(0,7);
+  const endD = isNow ? TODAY : ymd(new Date(yy, mm, 0)), prevD = ymd(new Date(yy, mm - 1, 0));
+  const pEnd = bal(endD), pPrev = bal(prevD);
+  const saved = E.filter(e => !e.void && e.kind === 'move' && e.to === 'save' && e.date.slice(0,7) === S.month).reduce((s, e) => s + e.amount, 0);
+  const outRows = Object.entries(t.byOut).sort((a, b) => b[1] - a[1]);
+  const top = outRows[0], hist = months.map(m => [m, monthTotals(m, S.sw)]);
+  const hmax = Math.max(1, ...hist.map(([, x]) => Math.max(x.in, x.out)));
+  const owed = B.filter(b => status(b) !== 'paid').reduce((s, b) => s + total(b) - paid(b), 0);
+  return `<div class="row" style="margin-bottom:10px"><div><label class="f" for="mon">เดือน</label><select id="mon">${months.slice().reverse().map(m => `<option value="${m}" ${m===S.month?'selected':''}>${monLabel(m)}${m===TODAY.slice(0,7)?' (เดือนนี้)':''}</option>`).join('')}</select></div></div>
+  <div class="seg" role="group" aria-label="ดูกระเป๋า">${[['all','ทั้งหมด'],['factory','โรงงาน'],['personal','ส่วนตัว']].map(([v,l]) => `<button type="button" data-sw="${v}" class="${S.sw===v?'on':''}">${l}</button>`).join('')}</div>
+  <div class="card figs">
+    <div class="fig1"><div class="fv" style="color:${net<0?'var(--out)':'var(--ink)'}">${baht(net)}</div><div class="fl">คงเหลือ ${monLabel(S.month)}${S.sw==='all'?'':' · '+W[S.sw]}</div></div>
+    <div><div class="fv" style="color:var(--in)">${baht(t.in)}</div><div class="fl">รายรับ</div></div>
+    <div><div class="fv" style="color:var(--out)">${baht(t.out)}</div><div class="fl">รายจ่าย</div></div>
+    ${S.sw !== 'personal' && isNow ? `<div class="fig1 fl">บิลเชื่อค้างรับ <b style="color:var(--warn)">${baht(owed)}</b> ยังไม่นับเป็นรายรับจนกว่าจะได้เงิน</div>` : ''}
+  </div>
+  <h2>เงินในกระปุก ${isNow ? 'ตอนนี้' : 'สิ้นเดือน ' + monLabel(S.month)}</h2>
+  <div class="card pots">${Object.keys(POT).map(p => { const dlt = pEnd[p] - pPrev[p];
+    return `<div><div class="pv ${pEnd[p]<0?'neg':''}">${baht(pEnd[p])}</div><div class="fl">${POT[p]}</div><div class="pd" style="color:${dlt<0?'var(--out)':dlt>0?'var(--in)':'var(--mut)'}">${dlt>0?'+':''}${baht(dlt)}</div></div>`; }).join('')}
+    <div class="fl" style="grid-column:1/-1">ตัวเลขเล็ก = เพิ่มหรือลดใน ${monLabel(S.month)} · ${saved ? `เก็บเข้าออม ${baht(saved)}` : 'เดือนนี้ยังไม่ได้เก็บเข้าออม'}</div></div>
+  <h2>${top ? `ใช้เงินกับ "${esc(top[0])}" มากที่สุด ${Math.round(top[1]/t.out*100)}%` : 'ยังไม่มีรายจ่ายเดือนนี้'}</h2>
+  <div class="card">${outRows.length ? `<div class="donut">${donut(outRows, t.out)}<div class="bars">${bars(t.byOut)}</div></div>` : '<p class="empty">ไม่มีรายจ่าย</p>'}</div>
+  <h2>รายรับมาจากไหน</h2>
+  <div class="card bars">${bars(t.byIn, 'var(--in)')}</div>
+  <h2>6 เดือนล่าสุด</h2>
+  <div class="card"><div class="cols">${hist.map(([m, x]) => `<button type="button" class="col ${m===S.month?'on':''}" data-mon="${m}" style="border:0;background:none;font:inherit;cursor:pointer" aria-label="${monLabel(m)} รับ ${baht(x.in)} จ่าย ${baht(x.out)}">
+      <div class="pair"><i style="height:${x.in/hmax*100}%;background:var(--in)"></i><i style="height:${x.out/hmax*100}%;background:var(--out)"></i></div><span>${MON[+m.slice(5)-1]}</span></button>`).join('')}</div>
+    <div class="legend"><span><i style="background:var(--in)"></i>รายรับ</span><span><i style="background:var(--out)"></i>รายจ่าย</span><span>แตะแท่งเพื่อดูเดือนนั้น</span></div></div>
+  <p class="note">น้ำมัน ค่าข้าว และขายน้ำ (สด + โอน + รับชำระบิล) ดึงมาจากแอปส่งน้ำเอง ขายน้ำที่จ่ายสดเข้ากระปุกเงินสด ที่โอนเข้ากระปุกบัญชีโอน</p>`;
+}
+
+function viewSet(){
+  const list = cats[S.setW][S.setK];
+  return `<p class="note" style="margin-top:0">เพิ่ม ลบ และเรียงลำดับหมวดเองได้ หมวดที่อยู่บนสุดจะขึ้นก่อนตอนบันทึก</p>
+  <div class="seg">${['factory','personal'].map(w => `<button type="button" data-setw="${w}" class="${S.setW===w?'on':''}">${W[w]}</button>`).join('')}</div>
+  <div class="seg">${[['out','รายจ่าย'],['in','รายรับ']].map(([k,l]) => `<button type="button" data-setk="${k}" class="${S.setK===k?'on':''}">${l}</button>`).join('')}</div>
+  <div class="card">${list.map((c, i) => `<div class="catrow"><span>${esc(c)}</span>
+    <button type="button" data-up="${i}" ${i?'':'disabled'} aria-label="เลื่อนขึ้น">▲</button><button type="button" data-down="${i}" ${i<list.length-1?'':'disabled'} aria-label="เลื่อนลง">▼</button><button type="button" data-del="${i}" aria-label="ลบ">✕</button></div>`).join('')}
+    <div class="row" style="margin-top:10px"><input id="newCat" placeholder="ชื่อหมวดใหม่"><button type="button" class="big" id="addCat" style="margin:0;flex:0 0 96px">เพิ่ม</button></div></div>
+  <p class="note">หมวด น้ำมัน ค่าข้าว และขายน้ำ มาจากแอปส่งน้ำ แก้ที่นี่ไม่ได้</p>`;
+}
+
+const VIEWS = {rec:viewRec, bill:viewBill, sum:viewSum, set:viewSet};
+function render(){
+  // เก็บค่าที่พิมพ์ค้างไว้ เพราะแตะเลือกหมวดหรือกระปุกแล้วหน้าจะวาดใหม่
+  const keep = ['amt','dt','nt'].map(id => [id, $('#' + id) && $('#' + id).value]);
+  $('#main').innerHTML = VIEWS[S.tab]();
+  keep.forEach(([id, v]) => { const el = $('#' + id); if (el && v != null) el.value = v; });
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
+}
+
+// ---------- bill sheet ----------
+function openSheet(html){ $('#sheetBox').innerHTML = html; $('#sheet').classList.add('open'); }
+function closeSheet(){ $('#sheet').classList.remove('open'); }
+function billPaper(b){
+  return `<div class="paper"><div class="ph"><div><b>โรงงานน้ำดื่ม (ตัวอย่าง)</b><div class="li-s">บิลเงินเชื่อ</div></div><div style="text-align:right"><b>${billNo(b)}</b></div></div>
+    <div>ชื่อ <b>${esc(b.cust)}</b> · ลูกค้าวัน${esc(custDay(b.cust)) || 'ไม่ระบุ'}</div><div>วันที่ ${thDate(b.date)}</div>
+    <table style="margin-top:8px">${Object.keys(b.q).filter(k => b.q[k]).map(k => `<tr><td>${PNAME[k]} ${b.q[k]} × ${PRICE[k]}</td><td>${baht(b.q[k]*PRICE[k])}</td></tr>`).join('')}
+    <tr class="sum"><td>รวม</td><td>${baht(total(b))}</td></tr>
+    ${b.pays.map(p => `<tr><td>รับชำระ ${thDate(p.date)} (${p.how})</td><td style="color:var(--in)">−${baht(p.amount)}</td></tr>`).join('')}
+    ${b.pays.length ? `<tr class="sum"><td>คงเหลือ</td><td>${baht(total(b)-paid(b))}</td></tr>` : ''}</table>
+    <div style="margin-top:10px" class="st-${status(b)}"><span class="pill">${stLabel(b)}</span></div></div>`;
+}
+// photo = {url, kb, orig} หรือ null; id = เลขบิล หรือ 'new' ตอนบันทึกบิลเอง
+const photoBox = (b, id) => `<div id="photoSec"><h2>รูปบิล</h2>
+    ${b && b.photo && S.photoOk ? '<div class="ok" style="margin:0 0 8px">บันทึกรูปบิลแล้ว</div>' : ''}
+    ${b && b.photo ? `<img src="${b.photo.url}" alt="รูปบิล" style="width:100%;border-radius:8px;border:1px solid var(--line)"><p class="note">ขนาดหลังย่อ ${b.photo.kb} KB (ต้นฉบับ ${b.photo.orig} KB)</p>` : '<p class="note" style="margin-top:0">ยังไม่มีรูปบิล</p>'}
+    <label class="big alt" style="display:flex;align-items:center;justify-content:center">${b && b.photo ? 'ถ่ายใหม่ / เลือกรูปใหม่' : 'ถ่ายรูปบิล / เลือกรูป'}<input type="file" accept="image/*" capture="environment" data-photo="${id}" style="display:none"></label>
+    ${b && b.photo ? (S.delAsk === String(id)
+      ? `<div class="card" style="margin:8px 0 0;border-color:var(--out)"><div style="font-weight:700">ลบรูปบิลนี้?</div><p class="note">ลบแล้วต้องถ่ายใหม่</p>
+          <div class="row"><button type="button" class="big alt" data-delno="${id}" style="margin-top:8px">ไม่ลบ</button><button type="button" class="big" data-delyes="${id}" style="margin-top:8px;background:var(--out);color:#fff">ลบรูป</button></div></div>`
+      : `<button type="button" class="link" data-delphoto="${id}" style="color:var(--out);margin-top:6px">ลบรูปนี้</button>`) : ''}
+    <div class="msg" id="photoMsg" role="status"></div></div>`;
+function openBill(id){
+  const b = B.find(x => x.id === +id); if (!b) return;
+  const left = total(b) - paid(b);
+  const pns = payNames(b.cust), ob = openOf(b.cust);
+  openSheet(`${billPaper(b)}
+    ${photoBox(b, b.id)}
+    ${ob.length > 1 ? `<div class="card" style="margin:12px 0 0;border-color:var(--warn);background:var(--warn-bg)"><div style="font-weight:700">${esc(b.cust)} ค้าง ${ob.length} บิล รวม ${baht(owedOf(b.cust))}</div>
+      <button type="button" class="big" id="sumOpen" data-id="${b.id}">ดูยอดรวม และรับเงินทีเดียว</button></div>` : ''}
+    <h2>ชื่อที่ลูกค้าใช้โอน</h2>
+    <div class="card" style="margin:0">${pns.length ? pns.map(n => `<div style="font-weight:600">${esc(n)}</div>`).join('') : '<div class="li-s">ยังไม่ได้ใส่</div>'}
+      <p class="note">ในแอปจริง ใส่ชื่อนี้ที่ข้อมูลลูกค้าในแอปส่งน้ำ ใส่ได้หลายชื่อ แอปบัญชีใช้ชื่อชุดเดียวกัน</p></div>
+    ${b.no ? '' : `<h2>ใส่เลขที่บิล</h2><div class="row"><input id="setNo" inputmode="numeric" placeholder="ตามหัวบิลกระดาษ เช่น 0149"><button type="button" class="big" id="setNoGo" data-id="${b.id}" style="margin:0;flex:0 0 96px">บันทึก</button></div><div class="msg" id="setNoMsg"></div>`}
+    ${left > 0 ? `<h2>รับเงินบิลนี้</h2><label class="f" for="payAmt">จำนวนที่รับ (ค้าง ${baht(left)})</label><input id="payAmt" class="amt" inputmode="decimal" value="${left}">
+      <div class="seg" id="payHow" style="margin-top:8px"><button type="button" class="on" data-how="สด">เงินสด</button><button type="button" data-how="โอน">โอน</button></div>
+      <button type="button" class="big" id="payGo" data-id="${b.id}">รับเงิน</button><div class="msg" id="payMsg"></div>` : ''}
+    <button type="button" class="big alt" id="img">ทำรูปบิล ส่ง LINE</button>
+    <div id="imgNote"></div>
+    <button type="button" class="big alt" id="close">ปิด</button>`);
+}
+// ยอดรวมค้างของลูกค้าหนึ่งราย: ส่งรูปให้ลูกค้า และรับเงินทีเดียว (ตัดบิลเก่าสุดก่อน)
+function openSum(id){
+  const b0 = B.find(x => x.id === +id); if (!b0) return;
+  const c = b0.cust, ob = openOf(c), sum = owedOf(c);
+  if (!ob.length){ openBill(id); return; }
+  openSheet(`<div class="paper"><div class="ph"><div><b>โรงงานน้ำดื่ม (ตัวอย่าง)</b><div class="li-s">สรุปยอดค้างชำระ</div></div><div style="text-align:right"><b>${thDate(TODAY)}</b></div></div>
+    <div>ชื่อ <b>${esc(c)}</b> · ลูกค้าวัน${esc(custDay(c)) || 'ไม่ระบุ'}</div>
+    <table style="margin-top:8px">${ob.map(b => `<tr><td>${billNo(b)} · ${thDate(b.date)}${paid(b) ? `<div class="li-s">ยอด ${baht(total(b))} จ่ายแล้ว ${baht(paid(b))}</div>` : ''}</td><td>${baht(total(b) - paid(b))}</td></tr>`).join('')}
+    <tr class="sum"><td>รวมค้างทั้งหมด ${ob.length} บิล</td><td>${baht(sum)}</td></tr></table></div>
+    <button type="button" class="big alt" id="img2">ทำรูปยอดรวม ส่ง LINE</button><div id="imgNote"></div>
+    <h2>รับเงินยอดรวม</h2><label class="f" for="payAmt">จำนวนที่รับ (ค้างรวม ${baht(sum)})</label><input id="payAmt" class="amt" inputmode="decimal" value="${sum}">
+    <div class="seg" id="payHow" style="margin-top:8px"><button type="button" class="on" data-how="สด">เงินสด</button><button type="button" data-how="โอน">โอน</button></div>
+    <p class="note">ถ้าจ่ายไม่ครบ จะตัดบิลเก่าสุดก่อน บิลที่เหลือจะขึ้นว่า "จ่ายแล้วบางส่วน"</p>
+    <button type="button" class="big" id="sumGo" data-id="${b0.id}">รับเงินยอดรวม</button><div class="msg" id="payMsg"></div>
+    <button type="button" class="big alt" data-bill="${b0.id}">กลับไปที่บิล</button>
+    <button type="button" class="big alt" id="close">ปิด</button>`);
+}
+// ย่อรูปให้ด้านยาวไม่เกิน 1280 px เป็น JPEG คุณภาพ 0.7 — รูปมือถือ 3–5 MB จะเหลือราว 150–300 KB
+function shrink(file){
+  return new Promise((ok, bad) => {
+    const img = new Image(), u = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 1280 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+      const url = c.toDataURL('image/jpeg', 0.7);
+      ok({url, kb: Math.round(url.length * 3 / 4 / 1024), orig: Math.round(file.size / 1024)});
+    };
+    img.onerror = () => { URL.revokeObjectURL(u); bad(new Error('เปิดรูปไม่ได้')); };
+    img.src = u;
+  });
+}
+function redrawNew(){
+  const keep = [...document.querySelectorAll('#nbNo,#nbDate,#nbCust,[data-q]')].map(i => [i.id, i.value]);
+  newBillForm(($('[data-nbday].on') || {}).dataset.nbday);
+  keep.forEach(([id, v]) => { $('#' + id).value = v; }); $('[data-q]').dispatchEvent(new Event('input', {bubbles: true}));
+}
+// แสดงส่วนรูปบิลใหม่ (บิลที่มีอยู่ หรือฟอร์มบิลใหม่) แล้วเลื่อนให้เห็น
+function redrawPhoto(id){
+  if (id === 'new') redrawNew(); else { openBill(id); render(); }
+  const sec = $('#photoSec'); if (sec) sec.scrollIntoView({block: 'start'});
+}
+function newBillForm(day){
+  day = day || DAYS[0];
+  openSheet(`<h2 style="margin-top:0">บันทึกบิลเชื่อเอง</h2>
+    <label class="f" for="nbNo">เลขที่บิล (ตามหัวบิลกระดาษ)</label><input id="nbNo" inputmode="numeric" placeholder="เช่น 0149">
+    <label class="f">วันส่ง</label><div class="chips" style="margin:0">${DAYS.map(d => `<button type="button" class="chip ${d===day?'on':''}" data-nbday="${d}">${d}</button>`).join('')}</div>
+    <label class="f" for="nbCust">ลูกค้าของวัน${day}</label><select id="nbCust">${CUST[day].map(c => `<option>${esc(c)}</option>`).join('')}</select>
+    <label class="f" for="nbDate">วันที่</label><input id="nbDate" type="date" value="${TODAY}" max="${TODAY}">
+    <div class="qty">${Object.keys(PRICE).map(k => `<div><label class="f" for="q-${k}">${PNAME[k]} (${PRICE[k]})</label><input id="q-${k}" data-q="${k}" inputmode="numeric" placeholder="0"></div>`).join('')}</div>
+    <div class="fv" id="nbTot" style="margin-top:10px">${baht(0)}</div>
+    ${photoBox({photo: S.nbPhoto}, 'new')}
+    <button type="button" class="big" id="nbSave">บันทึกบิล</button><div class="msg" id="nbMsg"></div>
+    <button type="button" class="big alt" id="close">ยกเลิก</button>`);
+}
+
+// ---------- events ----------
+document.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) { if (e.target.id === 'sheet') closeSheet(); return; }
+  const d = t.dataset;
+  if (d.tab){ S.tab = d.tab; S.flash = ''; render(); scrollTo(0, 0); return; }
+  if (d.w){ S.wallet = d.w; S.pot = defPot(d.w); render(); return; }
+  if (d.k){ S.kind = d.k; S.pot = defPot(S.wallet); render(); return; }
+  if (d.c !== undefined){ S.cat = d.c; render(); return; }
+  if (d.pot){ S.pot = d.pot; render(); return; }
+  if (d.mf){ if (d.mf === S.mvTo) S.mvTo = S.mvFrom; S.mvFrom = d.mf; render(); return; }
+  if (d.mt){ if (d.mt === S.mvFrom) S.mvFrom = S.mvTo; S.mvTo = d.mt; render(); return; }
+  if (t.id === 'swap'){ [S.mvFrom, S.mvTo] = [S.mvTo, S.mvFrom]; render(); return; }
+  if (t.id === 'save'){
+    const amt = Math.round(Number(String($('#amt').value).replace(/,/g, '')) * 100) / 100, dt = $('#dt').value;
+    if (!(amt > 0)){ $('#msg').textContent = 'ใส่จำนวนเงินก่อน'; return; }
+    if (!dt || dt > TODAY){ $('#msg').textContent = 'วันที่ไม่ถูกต้อง'; return; }
+    const isMove = S.kind === 'move';
+    if (isMove && S.mvFrom === S.mvTo){ $('#msg').textContent = 'เลือกกระปุกต้นทางกับปลายทางให้ต่างกัน'; return; }
+    E.push({id: nid++, date: dt, wallet: isMove ? '' : S.wallet, kind: S.kind, cat: isMove ? 'ย้ายเงิน' : S.cat, amount: amt, pot: isMove ? S.mvFrom : S.pot, to: isMove ? S.mvTo : undefined, note: $('#nt').value.trim()});
+    S.flash = isMove ? `ย้ายเงิน ${baht(amt)} ${POT[S.mvFrom]} → ${POT[S.mvTo]} แล้ว` : `บันทึก${S.kind==='in'?'รายรับ':'รายจ่าย'} ${S.cat} ${baht(amt)} (${POT[S.pot]}) แล้ว`;
+    $('#amt').value = ''; $('#nt').value = '';
+    render(); return;
+  }
+  if (d.void){ const x = E.find(y => y.id === +d.void); if (x) x.void = !x.void; render(); return; }
+  if (d.bf){ S.bf = d.bf; render(); return; }
+  if (d.bday){ S.bday = d.bday; render(); return; }
+  if (t.id === 'sumOpen'){ openSum(d.id); return; }
+  if (t.id === 'img2'){ $('#imgNote').innerHTML = '<p class="note">ในแอปจริง: กดแล้วได้รูปสรุปยอดค้างแบบด้านบน ไปกดแชร์ส่งเข้า LINE ของลูกค้าได้เลย</p>'; return; }
+  if (t.id === 'sumGo'){
+    const b0 = B.find(x => x.id === +d.id), c = b0.cust, sum = owedOf(c), amt = Math.round(Number(String($('#payAmt').value).replace(/,/g, '')) * 100) / 100;
+    if (!(amt > 0)){ $('#payMsg').textContent = 'ใส่จำนวนเงินที่รับ'; return; }
+    if (amt > sum){ $('#payMsg').textContent = `รับได้ไม่เกินยอดค้างรวม ${baht(sum)}`; return; }
+    const how = ($('#payHow .on') || {}).dataset.how || 'สด';
+    let rest = amt, n = 0;
+    openOf(c).forEach(b => { if (rest <= 0) return; const x = Math.min(rest, total(b) - paid(b)); b.pays.push({date: TODAY, amount: x, how}); rest = Math.round((rest - x) * 100) / 100; n++; });
+    E.push({id: nid++, date: TODAY, wallet: 'factory', kind: 'in', cat: AUTO_IN, amount: amt, pot: how === 'โอน' ? 'bank' : 'cash', note: `รับชำระรวม ${n} บิล ${c} (${how})`, auto: true});
+    openSum(b0.id); render(); return;
+  }
+  if (d.bill){ S.photoOk = false; S.delAsk = ''; openBill(d.bill); return; }
+  if (d.delphoto){ S.delAsk = d.delphoto; S.photoOk = false; redrawPhoto(d.delphoto); return; }
+  if (d.delno){ S.delAsk = ''; redrawPhoto(d.delno); return; }
+  if (d.delyes){ S.delAsk = ''; S.photoOk = false; if (d.delyes === 'new') S.nbPhoto = null; else B.find(x => x.id === +d.delyes).photo = null; redrawPhoto(d.delyes); $('#photoMsg').textContent = 'ลบรูปแล้ว'; return; }
+  if (t.id === 'newBill'){ S.nbPhoto = null; S.photoOk = false; S.delAsk = ''; newBillForm(); return; }
+  if (t.id === 'close'){ closeSheet(); return; }
+  if (d.how){ document.querySelectorAll('#payHow button').forEach(b => b.classList.toggle('on', b === t)); return; }
+  if (d.nbday){ const keep = [...document.querySelectorAll('#nbNo,#nbDate,[data-q]')].map(i => [i.id, i.value]); newBillForm(d.nbday); keep.forEach(([id, v]) => { $('#' + id).value = v; }); $('[data-q]').dispatchEvent(new Event('input', {bubbles: true})); return; }
+  if (t.id === 'setNoGo'){
+    const b = B.find(x => x.id === +d.id), v = $('#setNo').value.trim();
+    if (!/^\d{1,6}$/.test(v)){ $('#setNoMsg').textContent = 'ใส่เลขที่ตามหัวบิลกระดาษ (ตัวเลข)'; return; }
+    const no = v.padStart(4, '0');
+    if (B.some(x => x.no === no)){ $('#setNoMsg').textContent = `เลขที่ ${no} มีในระบบแล้ว ตรวจเลขบนบิลอีกครั้ง`; return; }
+    b.no = no; openBill(b.id); render(); return;
+  }
+  if (t.id === 'payGo'){
+    const b = B.find(x => x.id === +d.id), left = total(b) - paid(b), amt = Math.round(Number($('#payAmt').value) * 100) / 100;
+    if (!(amt > 0)){ $('#payMsg').textContent = 'ใส่จำนวนเงินที่รับ'; return; }
+    if (amt > left){ $('#payMsg').textContent = `รับได้ไม่เกินยอดค้าง ${baht(left)}`; return; }
+    const how = ($('#payHow .on') || {}).dataset.how || 'สด';
+    b.pays.push({date: TODAY, amount: amt, how});
+    E.push({id: nid++, date: TODAY, wallet: 'factory', kind: 'in', cat: AUTO_IN, amount: amt, pot: how === 'โอน' ? 'bank' : 'cash', note: `รับชำระบิล${b.no ? 'เลขที่ ' + b.no : ' ' + b.cust} (${how})`, auto: true});
+    openBill(b.id); render(); return;
+  }
+  if (t.id === 'img'){ $('#imgNote').innerHTML = '<p class="note">ในแอปจริง: กดแล้วได้รูปบิลแบบด้านบน (มีโลโก้และสถานะล่าสุด) ไปกดแชร์ส่งเข้า LINE ของลูกค้าได้เลย</p>'; return; }
+  if (t.id === 'nbSave'){
+    const no = $('#nbNo').value.trim().padStart(4, '0'), q = {};
+    document.querySelectorAll('[data-q]').forEach(i => { const n = Math.floor(Number(i.value)); if (n > 0) q[i.dataset.q] = n; });
+    if (!/^\d{1,6}$/.test($('#nbNo').value.trim())){ $('#nbMsg').textContent = 'ใส่เลขที่บิลตามหัวบิลกระดาษ (ตัวเลข)'; return; }
+    if (B.some(b => b.no === no)){ $('#nbMsg').textContent = `เลขที่ ${no} มีในระบบแล้ว ตรวจเลขบนบิลอีกครั้ง`; return; }
+    if (!Object.keys(q).length){ $('#nbMsg').textContent = 'ใส่จำนวนสินค้าอย่างน้อย 1 อย่าง'; return; }
+    B.push({id: bid++, photo: S.nbPhoto, no, cust: $('#nbCust').value, date: $('#nbDate').value || TODAY, q, pays: []});
+    S.nbPhoto = null; S.bf = 'open'; closeSheet(); render(); return;
+  }
+  if (d.mon){ S.month = d.mon; render(); return; }
+  if (d.sw){ S.sw = d.sw; render(); return; }
+  if (d.setw){ S.setW = d.setw; render(); return; }
+  if (d.setk){ S.setK = d.setk; render(); return; }
+  const L = cats[S.setW][S.setK];
+  if (d.up){ const i = +d.up; [L[i-1], L[i]] = [L[i], L[i-1]]; render(); return; }
+  if (d.down){ const i = +d.down; [L[i+1], L[i]] = [L[i], L[i+1]]; render(); return; }
+  if (d.del){ L.splice(+d.del, 1); render(); return; }
+  if (t.id === 'addCat'){ const v = $('#newCat').value.trim(); if (v && !L.includes(v)) L.push(v); render(); return; }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'bq'){ S.bq = e.target.value; const pos = e.target.selectionStart; render(); const i = $('#bq'); i.focus(); i.setSelectionRange(pos, pos); }
+  if (e.target.dataset && e.target.dataset.q !== undefined){ let s = 0; document.querySelectorAll('[data-q]').forEach(i => { s += (Math.floor(Number(i.value)) || 0) * PRICE[i.dataset.q]; }); $('#nbTot').textContent = baht(s); }
+});
+document.addEventListener('change', e => {
+  if (e.target.id === 'mon'){ S.month = e.target.value; render(); }
+  const pid = e.target.dataset && e.target.dataset.photo, f = e.target.files && e.target.files[0];
+  if (pid && f){
+    $('#photoMsg').textContent = 'กำลังย่อรูป...';
+    shrink(f).then(p => {
+      S.photoOk = true;
+      S.delAsk = '';
+      if (pid === 'new') S.nbPhoto = p; else B.find(x => x.id === +pid).photo = p;
+      redrawPhoto(pid);
+    }, () => { $('#photoMsg').textContent = 'เปิดรูปนี้ไม่ได้ ลองถ่ายใหม่ หรือเลือกรูปอื่น'; });
+  }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+render();
+}
+</script>
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js', {updateViaCache: 'none'}).then(reg => {
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update(); });
+}).catch(() => {}));</script>
+</body>
+</html>
