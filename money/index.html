@@ -110,6 +110,13 @@ nav button.on{color:var(--acc);border-top-color:var(--acc)}
 .seg.pot button{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;min-height:60px;font-size:15px}
 .pe{font-size:20px}
 .swaprow{text-align:center;margin:-4px 0 4px}
+.badge{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:999px;background:var(--out);color:#fff;font-size:12px;line-height:20px;font-weight:700}
+.gapbar{display:block;width:100%;margin-top:8px;text-align:left;border:1px solid var(--out);background:color-mix(in srgb,var(--out) 12%,var(--card));color:var(--ink);font:inherit;font-weight:700;border-radius:10px;padding:10px 12px;min-height:44px;cursor:pointer}
+.gap{border-color:var(--out)}
+.gaprow{padding:10px 0;border-top:1px solid var(--line)}
+.gapbtns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.gapbtns button{border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:600;border-radius:10px;min-height:48px;padding:4px;cursor:pointer;line-height:1.2}
+.del{color:var(--out)!important;border-color:var(--out)!important}
 @media(max-width:380px){.donut{grid-template-columns:1fr;justify-items:center}.figs{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:no-preference){.bars .bt i,.col .pair i{transition:width .35s,height .35s}}
 </style>
@@ -124,6 +131,7 @@ nav button.on{color:var(--acc);border-top-color:var(--acc)}
   <header>
     <h1>บัญชีวราดา</h1>
     <p class="note">ตัวอย่างหน้าตาแอป · ใช้ข้อมูลสมมติ ยังไม่ได้เชื่อมกับ Google Sheets กดลองได้ทุกปุ่ม</p>
+    <div id="gapBar"></div>
   </header>
   <main id="main"></main>
 </div>
@@ -227,17 +235,46 @@ const bal = (until = TODAY) => {
 const PRICE = {crate:45, tank:25, p350:24, p250:23}, PNAME = {crate:'ลัง', tank:'ถัง', p350:'แพ็ค 350 มล.', p250:'แพ็ค 250 มล.'};
 const back = n => ymd(new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() - n));
 let bid = 1;
-const B = [   // auto = มาจากการส่งแบบ "เชื่อ" ในแอปส่งน้ำ (ยังไม่มีเลขที่จนกว่าจะใส่)
+// สมุดบิล: เล่มที่ + ช่วงเลขที่ที่บันทึกในแอป (เล่มที่ใช้มาก่อนแล้ว ให้เริ่มจากเลขแรกที่จะบันทึกในแอป)
+const BOOKS = [{id: 3, from: 140, to: 239}];
+// เลขที่ข้ามไปและเจ้าของตอบแล้วว่าทำไม
+const SKIP = [{book: 3, no: 145, why: 'เขียนผิด / ยกเลิก', note: 'เขียนจำนวนผิด เขียนใบใหม่เป็น 0147', date: back(3)}];
+const B = [   // auto = มาจากการส่งแบบ "เชื่อ" ในแอปส่งน้ำ (ยังไม่มีเล่ม/เลขที่จนกว่าจะใส่)
   {no:'', auto:true, cust:CUST['จันทร์'][0], date:back(1), q:{crate:4, tank:2}, pays:[]},
-  {no:'0147', auto:true, cust:CUST['จันทร์'][2], date:back(3), q:{crate:10}, pays:[{date:back(1), amount:200, how:'สด'}]},
-  {no:'0148', auto:true, cust:CUST['จันทร์'][0], date:back(2), q:{crate:2, tank:3}, pays:[]},
-  {no:'0145', cust:CUST['อังคาร'][1], date:back(6), q:{tank:12, p350:2}, pays:[]},
+  {book:3, no:'0147', auto:true, cust:CUST['จันทร์'][2], date:back(3), q:{crate:10}, pays:[{date:back(1), amount:200, how:'สด'}]},
+  {book:3, no:'0148', auto:true, cust:CUST['จันทร์'][0], date:back(2), q:{crate:2, tank:3}, pays:[]},
+  {book:3, no:'0144', cust:CUST['อังคาร'][1], date:back(6), q:{tank:12, p350:2}, pays:[]},
   {no:'', auto:true, cust:CUST['จันทร์'][1], date:back(8), q:{crate:3}, pays:[{date:back(2), amount:135, how:'โอน'}]},
-  {no:'0141', auto:true, cust:CUST['พุธ'][1], date:back(12), q:{crate:6, p250:3}, pays:[{date:back(5), amount:150, how:'สด'}]},
-  {no:'0139', cust:CUST['อังคาร'][0], date:back(15), q:{tank:5}, pays:[]},
-  {no:'0136', auto:true, cust:CUST['พุธ'][0], date:back(20), q:{crate:5, tank:4}, pays:[{date:back(13), amount:325, how:'สด'}]}
+  {book:3, no:'0141', auto:true, cust:CUST['พุธ'][1], date:back(12), q:{crate:6, p250:3}, pays:[{date:back(5), amount:150, how:'สด'}]},
+  {book:3, no:'0142', cust:CUST['อังคาร'][0], date:back(15), q:{tank:5}, pays:[]},
+  {book:3, no:'0140', auto:true, cust:CUST['พุธ'][0], date:back(20), q:{crate:5, tank:4}, pays:[{date:back(13), amount:325, how:'สด'}]}
 ].map(b => Object.assign({id: bid++, photo: null}, b));
-const billNo = b => b.no ? `เลขที่ ${esc(b.no)}` : '<span style="color:var(--warn);font-weight:700">ยังไม่ใส่เลขที่บิล</span>';
+const fmtNo = n => String(n).padStart(4, '0');
+const lastBook = () => BOOKS.reduce((a, k) => k.id > a.id ? k : a, BOOKS[0]);
+const bookOpts = sel => BOOKS.slice().sort((a, b) => b.id - a.id).map(k => `<option value="${k.id}" ${k.id === sel ? 'selected' : ''}>เล่ม ${k.id} (${fmtNo(k.from)}–${fmtNo(k.to)})</option>`).join('');
+const nextNo = id => { const k = BOOKS.find(x => x.id === id), used = B.filter(b => b.book === id && b.no).map(b => +b.no); return fmtNo(used.length ? Math.max(...used) + 1 : k.from); };
+// เลขที่ที่ข้ามไป: อยู่ระหว่างเลขแรกของเล่มกับเลขมากสุดที่บันทึกแล้ว แต่ยังไม่มีบิลและยังไม่ได้ตอบ
+function gaps(){
+  const out = [];
+  BOOKS.forEach(k => {
+    const used = new Set(B.filter(b => b.book === k.id && b.no).map(b => +b.no)); if (!used.size) return;
+    const max = Math.max(...used);
+    for (let n = k.from; n < max; n++) if (!used.has(n) && !SKIP.some(x => x.book === k.id && x.no === n)) out.push({book: k.id, no: n});
+  });
+  return out;
+}
+// ตรวจเล่ม+เลขที่ก่อนบันทึก: คืน {book, no} หรือ {err}
+function checkNo(bookId, v, selfId){
+  const k = BOOKS.find(x => x.id === +bookId);
+  if (!k) return {err: 'เลือกเล่มก่อน'};
+  if (!/^\d{1,6}$/.test(v)) return {err: 'ใส่เลขที่ตามหัวบิลกระดาษ (ตัวเลข)'};
+  const n = +v;
+  if (n < k.from || n > k.to) return {err: `เล่ม ${k.id} ใช้เลขที่ ${fmtNo(k.from)}–${fmtNo(k.to)} ตรวจเล่มหรือเลขอีกครั้ง`};
+  if (B.some(b => b.id !== selfId && b.book === k.id && +b.no === n)) return {err: `เล่ม ${k.id} เลขที่ ${fmtNo(n)} มีในระบบแล้ว ตรวจเลขบนบิลอีกครั้ง`};
+  const sk = SKIP.findIndex(x => x.book === k.id && x.no === n); if (sk >= 0) SKIP.splice(sk, 1);   // เคยตอบว่าข้าม แต่เจอบิลแล้ว
+  return {book: k.id, no: fmtNo(n)};
+}
+const billNo = b => b.no ? `เล่ม ${b.book} เลขที่ ${esc(b.no)}` : '<span style="color:var(--warn);font-weight:700">ยังไม่ใส่เลขที่บิล</span>';
 const total = b => Object.keys(b.q).reduce((s, k) => s + b.q[k] * PRICE[k], 0);
 const paid = b => b.pays.reduce((s, p) => s + p.amount, 0);
 const status = b => { const p = paid(b), t = total(b); return p >= t ? 'paid' : p > 0 ? 'part' : 'un'; };
@@ -293,9 +330,15 @@ function viewBill(){
   const byPay = b => q ? payNames(b.cust).find(n => n.includes(q)) : '';
   const list = B.filter(b => (S.bf === 'all' || (S.bf === 'open' ? status(b) !== 'paid' : status(b) === S.bf)) && (S.bday === 'all' || custDay(b.cust) === S.bday) && (!q || b.cust.includes(q) || b.no.includes(q) || custDay(b.cust).includes(q) || byPay(b)))
     // ยังไม่ใส่เลขที่ (บิลใหม่) ขึ้นก่อน แล้วเลขบิลมากอยู่บน
-    .sort((a, b) => (!b.no - !a.no) || (Number(b.no) - Number(a.no)) || b.date.localeCompare(a.date));
+    .sort((a, b) => (!b.no - !a.no) || ((b.book || 0) - (a.book || 0)) || (Number(b.no) - Number(a.no)) || b.date.localeCompare(a.date));
+  const G = gaps();
   const open = B.filter(b => status(b) !== 'paid'), owed = open.reduce((s, b) => s + total(b) - paid(b), 0);
-  return `<div class="card figs"><div class="fig1"><div class="fv" style="color:var(--warn)">${baht(owed)}</div><div class="fl">ค้างรับทั้งหมด จาก ${open.length} บิล</div></div></div>
+  return `${G.length ? `<div class="card gap" id="gapCard"><div style="font-weight:700;color:var(--out);font-size:18px">เลขบิลข้ามไป ${G.length} ใบ</div>
+    <p class="note">บิลเลขถัดไปถูกบันทึกแล้ว แต่ไม่มีใบนี้ ตอบทีละใบว่าหายไปไหน แจ้งเตือนจะหายไปเมื่อตอบครบ</p>
+    ${G.map(g => { const key = `${g.book}-${g.no}`; return `<div class="gaprow"><div style="font-weight:700">เล่ม ${g.book} บิล ${fmtNo(g.no)} หายไปไหน?</div>
+      <input data-gapnote="${key}" placeholder="หมายเหตุ เช่น เขียนจำนวนผิด (ไม่ใส่ก็ได้)" aria-label="หมายเหตุ เล่ม ${g.book} บิล ${fmtNo(g.no)}" style="margin-top:6px">
+      <div class="gapbtns"><button type="button" data-gap="${key}" data-why="เขียนผิด / ยกเลิก">เขียนผิด / ยกเลิก</button><button type="button" data-gap="${key}" data-why="บิลหาย">บิลหาย</button><button type="button" data-gapadd="${key}">ยังไม่ได้บันทึก</button></div></div>`; }).join('')}</div>` : ''}
+  <div class="card figs"><div class="fig1"><div class="fv" style="color:var(--warn)">${baht(owed)}</div><div class="fl">ค้างรับทั้งหมด จาก ${open.length} บิล</div></div></div>
   <div class="seg" role="group" aria-label="สถานะบิล">${[['open','ค้างรับ'],['part','บางส่วน'],['paid','จ่ายแล้ว'],['all','ทั้งหมด']].map(([v,t]) => `<button type="button" data-bf="${v}" class="${S.bf===v?'on':''}">${t}</button>`).join('')}</div>
   <div class="chips" role="group" aria-label="วันส่ง" style="margin:0 0 10px">${[['all','ทุกวัน'], ...DAYS.map(d => [d, d])].map(([v,t]) => `<button type="button" class="chip ${S.bday===v?'on':''}" data-bday="${v}" aria-pressed="${S.bday===v}">${t}</button>`).join('')}</div>
   <input id="bq" type="search" placeholder="ค้นหาชื่อ วันส่ง หรือเลขที่บิล" aria-label="ค้นหาชื่อลูกค้า ชื่อคนโอน วันส่ง หรือเลขที่บิล" value="${esc(S.bq)}" style="margin-bottom:4px">
@@ -305,6 +348,17 @@ function viewBill(){
       <div><div class="tot">${baht(total(b))}</div></div>
       <div style="grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center"><span class="pill">${stLabel(b)}</span>${status(b) !== 'paid' && openOf(b.cust).length > 1 ? `<span class="tag" style="color:var(--warn);border-color:var(--warn);font-weight:700">ลูกค้านี้ค้าง ${openOf(b.cust).length} บิล รวม ${baht(owedOf(b.cust))}</span>` : ''}${b.auto?'<span class="tag">จากแอปส่งน้ำ</span>':''}${b.photo?'<span class="tag">มีรูปบิล</span>':''}</div></button>`; }).join('') || '<p class="empty">ไม่มีบิลในกลุ่มนี้</p>'}
   <button type="button" class="big alt" id="newBill">+ บันทึกบิลเชื่อเอง</button>
+  <h2>สมุดบิล</h2>
+  <div class="card">${BOOKS.slice().sort((a, b) => b.id - a.id).map(k => { const n = B.filter(b => b.book === k.id && b.no).length, sk = SKIP.filter(x => x.book === k.id).length, gp = G.filter(g => g.book === k.id).length;
+      return `<div class="catrow"><span><b>เล่ม ${k.id}</b> · ${fmtNo(k.from)}–${fmtNo(k.to)}<br><span class="li-s">บันทึกแล้ว ${n} ใบ · ข้ามแล้ว ${sk} ใบ${gp ? ` · <b style="color:var(--out)">ยังไม่ตอบ ${gp} ใบ</b>` : ''}</span></span></div>`; }).join('')}
+    <h3 style="margin:14px 0 4px;font-size:16px">เริ่มเล่มใหม่</h3>
+    <p class="note" style="margin:0 0 6px">ใส่เลขแรกและเลขสุดท้ายของเล่ม (เล่มละ 100 ใบ) ถ้าเล่มนี้ใช้ไปบ้างแล้ว ใส่เลขแรกที่จะเริ่มบันทึกในแอป</p>
+    <div class="row"><div><label class="f" for="bkId">เล่มที่</label><input id="bkId" inputmode="numeric" value="${lastBook().id + 1}"></div>
+      <div><label class="f" for="bkFrom">จากเลขที่</label><input id="bkFrom" inputmode="numeric" value="${fmtNo(lastBook().to + 1)}"></div>
+      <div><label class="f" for="bkTo">ถึงเลขที่</label><input id="bkTo" inputmode="numeric" value="${fmtNo(lastBook().to + 100)}"></div></div>
+    <button type="button" class="big" id="bkAdd">เพิ่มเล่ม</button><div class="msg" id="bkMsg"></div></div>
+  ${SKIP.length ? `<h2>เลขที่ข้ามไป (ตอบแล้ว)</h2><div class="card"><ul class="list">${SKIP.map((x, i) => `<li><div class="li-main"><div class="li-t">เล่ม ${x.book} บิล ${fmtNo(x.no)} · ${esc(x.why)}</div><div class="li-s">${thDate(x.date)}${x.note ? ' · ' + esc(x.note) : ''}</div></div>
+    <button type="button" class="link" data-unskip="${i}">แก้คำตอบ</button></li>`).join('')}</ul></div>` : ''}
   <p class="note">ตอนส่ง คนขับกด "เชื่อ" ในแอปส่งน้ำเหมือนเดิม ไม่ต้องกรอกอะไรเพิ่ม บิลจะมาขึ้นที่หน้านี้เอง แล้วค่อยแตะบิลเพื่อใส่เลขที่และถ่ายรูปบิลทีหลัง ปุ่มด้านบนไว้สำหรับบิลที่ไม่ได้มาจากการส่ง</p>`;
 }
 
@@ -381,6 +435,9 @@ function render(){
   const keep = ['amt','dt','nt'].map(id => [id, $('#' + id) && $('#' + id).value]);
   $('#main').innerHTML = VIEWS[S.tab]();
   keep.forEach(([id, v]) => { const el = $('#' + id); if (el && v != null) el.value = v; });
+  const gn = gaps().length;   // แจ้งเตือนทุกหน้า จนกว่าจะตอบครบ
+  $('nav [data-tab=bill]').innerHTML = 'บิลเชื่อ' + (gn ? `<span class="badge" aria-label="เลขบิลข้ามไป ${gn} ใบ">${gn}</span>` : '');
+  $('#gapBar').innerHTML = gn && S.tab !== 'bill' ? `<button type="button" class="gapbar" data-tab="bill">เลขบิลข้ามไป ${gn} ใบ ยังไม่ได้ตอบว่าหายไปไหน · แตะเพื่อตอบ</button>` : '';
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.tab === S.tab));
 }
 
@@ -404,7 +461,7 @@ const photoBox = (b, id) => `<div id="photoSec"><h2>รูปบิล</h2>
     ${b && b.photo ? (S.delAsk === String(id)
       ? `<div class="card" style="margin:8px 0 0;border-color:var(--out)"><div style="font-weight:700">ลบรูปบิลนี้?</div><p class="note">ลบแล้วต้องถ่ายใหม่</p>
           <div class="row"><button type="button" class="big alt" data-delno="${id}" style="margin-top:8px">ไม่ลบ</button><button type="button" class="big" data-delyes="${id}" style="margin-top:8px;background:var(--out);color:#fff">ลบรูป</button></div></div>`
-      : `<button type="button" class="link" data-delphoto="${id}" style="color:var(--out);margin-top:6px">ลบรูปนี้</button>`) : ''}
+      : `<button type="button" class="big alt del" data-delphoto="${id}" style="margin-top:8px">ลบรูปบิลนี้</button>`) : ''}
     <div class="msg" id="photoMsg" role="status"></div></div>`;
 function openBill(id){
   const b = B.find(x => x.id === +id); if (!b) return;
@@ -417,11 +474,13 @@ function openBill(id){
     <h2>ชื่อที่ลูกค้าใช้โอน</h2>
     <div class="card" style="margin:0">${pns.length ? pns.map(n => `<div style="font-weight:600">${esc(n)}</div>`).join('') : '<div class="li-s">ยังไม่ได้ใส่</div>'}
       <p class="note">ในแอปจริง ใส่ชื่อนี้ที่ข้อมูลลูกค้าในแอปส่งน้ำ ใส่ได้หลายชื่อ แอปบัญชีใช้ชื่อชุดเดียวกัน</p></div>
-    ${b.no ? '' : `<h2>ใส่เลขที่บิล</h2><div class="row"><input id="setNo" inputmode="numeric" placeholder="ตามหัวบิลกระดาษ เช่น 0149"><button type="button" class="big" id="setNoGo" data-id="${b.id}" style="margin:0;flex:0 0 96px">บันทึก</button></div><div class="msg" id="setNoMsg"></div>`}
+    ${b.no ? '' : `<h2>ใส่เล่มและเลขที่บิล</h2><div class="row"><div><label class="f" for="setBook">เล่ม</label><select id="setBook">${bookOpts(lastBook().id)}</select></div>
+      <div><label class="f" for="setNo">เลขที่</label><input id="setNo" inputmode="numeric" placeholder="เช่น ${nextNo(lastBook().id)}"></div></div>
+      <button type="button" class="big" id="setNoGo" data-id="${b.id}">บันทึกเลขที่</button><div class="msg" id="setNoMsg"></div>`}
     ${left > 0 ? `<h2>รับเงินบิลนี้</h2><label class="f" for="payAmt">จำนวนที่รับ (ค้าง ${baht(left)})</label><input id="payAmt" class="amt" inputmode="decimal" value="${left}">
       <div class="seg" id="payHow" style="margin-top:8px"><button type="button" class="on" data-how="สด">เงินสด</button><button type="button" data-how="โอน">โอน</button></div>
       <button type="button" class="big" id="payGo" data-id="${b.id}">รับเงิน</button><div class="msg" id="payMsg"></div>` : ''}
-    <button type="button" class="big alt" id="img">ทำรูปบิล ส่ง LINE</button>
+    <button type="button" class="big alt" id="img" data-id="${b.id}">ส่งบิลทาง LINE</button>
     <div id="imgNote"></div>
     <button type="button" class="big alt" id="close">ปิด</button>`);
 }
@@ -434,13 +493,61 @@ function openSum(id){
     <div>ชื่อ <b>${esc(c)}</b> · ลูกค้าวัน${esc(custDay(c)) || 'ไม่ระบุ'}</div>
     <table style="margin-top:8px">${ob.map(b => `<tr><td>${billNo(b)} · ${thDate(b.date)}${paid(b) ? `<div class="li-s">ยอด ${baht(total(b))} จ่ายแล้ว ${baht(paid(b))}</div>` : ''}</td><td>${baht(total(b) - paid(b))}</td></tr>`).join('')}
     <tr class="sum"><td>รวมค้างทั้งหมด ${ob.length} บิล</td><td>${baht(sum)}</td></tr></table></div>
-    <button type="button" class="big alt" id="img2">ทำรูปยอดรวม ส่ง LINE</button><div id="imgNote"></div>
+    <button type="button" class="big alt" id="img2" data-id="${b0.id}">ส่งยอดรวมทาง LINE</button><div id="imgNote"></div>
     <h2>รับเงินยอดรวม</h2><label class="f" for="payAmt">จำนวนที่รับ (ค้างรวม ${baht(sum)})</label><input id="payAmt" class="amt" inputmode="decimal" value="${sum}">
     <div class="seg" id="payHow" style="margin-top:8px"><button type="button" class="on" data-how="สด">เงินสด</button><button type="button" data-how="โอน">โอน</button></div>
     <p class="note">ถ้าจ่ายไม่ครบ จะตัดบิลเก่าสุดก่อน บิลที่เหลือจะขึ้นว่า "จ่ายแล้วบางส่วน"</p>
     <button type="button" class="big" id="sumGo" data-id="${b0.id}">รับเงินยอดรวม</button><div class="msg" id="payMsg"></div>
     <button type="button" class="big alt" data-bill="${b0.id}">กลับไปที่บิล</button>
     <button type="button" class="big alt" id="close">ปิด</button>`);
+}
+// ---------- รูปบิลสำหรับส่ง LINE: วาดลง canvas แล้วแชร์ผ่านหน้าแชร์ของมือถือ ----------
+const CF = '"IBM Plex Sans Thai","Leelawadee UI",Tahoma,sans-serif';
+// items: {l: ข้อความซ้าย, r: ข้อความขวา, b: ตัวหนา, s: ขนาด, c/rc: สี, h: ความสูง, rule: สีเส้น, dash}
+function paintBill(items){
+  const W = 720, P = 36, H = items.reduce((h, it) => h + (it.h || 42), P * 2);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.fillStyle = '#fffdf6'; g.fillRect(0, 0, W, H); g.textBaseline = 'middle';
+  let y = P;
+  items.forEach(it => {
+    const h = it.h || 42, m = y + h / 2;
+    if (it.rule){ g.strokeStyle = it.rule; g.lineWidth = it.dash ? 1 : 3; g.setLineDash(it.dash ? [6, 6] : []); g.beginPath(); g.moveTo(P, m); g.lineTo(W - P, m); g.stroke(); g.setLineDash([]); }
+    g.font = `${it.b ? 700 : 400} ${it.s || 24}px ${CF}`;
+    if (it.r){ g.fillStyle = it.rc || it.c || '#11202b'; g.textAlign = 'right'; g.fillText(it.r, W - P, m); }
+    if (it.l){ g.fillStyle = it.c || '#11202b'; g.textAlign = 'left'; g.fillText(it.l, P, m, it.r ? W - 2 * P - g.measureText(it.r).width - 24 : W - 2 * P); }
+    y += h;
+  });
+  return c;
+}
+const ST_C = {un: '#c0392b', part: '#b26a00', paid: '#1a8a4a'};
+function billItems(b){
+  const left = total(b) - paid(b);
+  return [{l: 'โรงงานน้ำดื่ม (ตัวอย่าง)', b: 1, s: 30, h: 50, r: b.no ? `เล่ม ${b.book} เลขที่ ${b.no}` : '', rc: '#5b6b78'},
+    {l: 'บิลเงินเชื่อ', s: 20, c: '#5b6b78', h: 30}, {rule: '#11202b', h: 18},
+    {l: `ชื่อ ${b.cust}`, b: 1, s: 26}, {l: `วันที่ ${thDate(b.date)} · ลูกค้าวัน${custDay(b.cust) || 'ไม่ระบุ'}`, c: '#5b6b78'}, {rule: '#d6e0e8', dash: 1, h: 14},
+    ...Object.keys(b.q).filter(k => b.q[k]).map(k => ({l: `${PNAME[k]} ${b.q[k]} × ${PRICE[k]}`, r: baht(b.q[k] * PRICE[k])})),
+    {rule: '#d6e0e8', dash: 1, h: 14}, {l: 'รวม', r: baht(total(b)), b: 1, s: 28, h: 48},
+    ...b.pays.map(p => ({l: `รับชำระ ${thDate(p.date)} (${p.how})`, r: '−' + baht(p.amount), rc: '#1a8a4a'})),
+    ...(b.pays.length ? [{l: 'คงเหลือ', r: baht(left), b: 1, s: 28, h: 48}] : []),
+    {l: stLabel(b), b: 1, s: 26, c: ST_C[status(b)], h: 52}];
+}
+function sumItems(c){
+  const ob = openOf(c);
+  return [{l: 'โรงงานน้ำดื่ม (ตัวอย่าง)', b: 1, s: 30, h: 50, r: thDate(TODAY), rc: '#5b6b78'},
+    {l: 'สรุปยอดค้างชำระ', s: 20, c: '#5b6b78', h: 30}, {rule: '#11202b', h: 18},
+    {l: `ชื่อ ${c}`, b: 1, s: 26}, {l: `ลูกค้าวัน${custDay(c) || 'ไม่ระบุ'}`, c: '#5b6b78'}, {rule: '#d6e0e8', dash: 1, h: 14},
+    ...ob.map(b => ({l: `${b.no ? 'เล่ม ' + b.book + ' เลขที่ ' + b.no : 'บิล'} · ${thDate(b.date)}${paid(b) ? ' (จ่ายแล้ว ' + baht(paid(b)) + ')' : ''}`, r: baht(total(b) - paid(b))})),
+    {rule: '#d6e0e8', dash: 1, h: 14}, {l: `รวมค้างทั้งหมด ${ob.length} บิล`, r: baht(owedOf(c)), b: 1, s: 28, h: 52, rc: '#c0392b'}];
+}
+// แชร์รูปผ่านหน้าแชร์ของมือถือ (เลือก LINE ได้) คืน 'shared' | 'cancel' | dataURL ของรูป (ถ้าแชร์ตรงไม่ได้)
+async function shareImg(canvas, name){
+  const url = canvas.toDataURL('image/png'), bin = atob(url.split(',')[1]), u8 = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  const file = new File([u8], name.replace(/[\\/:*?"<>|]/g, '-') + '.png', {type: 'image/png'});
+  try {
+    if (navigator.canShare && navigator.canShare({files: [file]})){ await navigator.share({files: [file], title: name}); return 'shared'; }
+  } catch (e){ if (e && e.name === 'AbortError') return 'cancel'; }
+  return url;
 }
 // ย่อรูปให้ด้านยาวไม่เกิน 1280 px เป็น JPEG คุณภาพ 0.7 — รูปมือถือ 3–5 MB จะเหลือราว 150–300 KB
 function shrink(file){
@@ -458,7 +565,7 @@ function shrink(file){
   });
 }
 function redrawNew(){
-  const keep = [...document.querySelectorAll('#nbNo,#nbDate,#nbCust,[data-q]')].map(i => [i.id, i.value]);
+  const keep = [...document.querySelectorAll('#nbBook,#nbNo,#nbDate,#nbCust,[data-q]')].map(i => [i.id, i.value]);
   newBillForm(($('[data-nbday].on') || {}).dataset.nbday);
   keep.forEach(([id, v]) => { $('#' + id).value = v; }); $('[data-q]').dispatchEvent(new Event('input', {bubbles: true}));
 }
@@ -470,7 +577,8 @@ function redrawPhoto(id){
 function newBillForm(day){
   day = day || DAYS[0];
   openSheet(`<h2 style="margin-top:0">บันทึกบิลเชื่อเอง</h2>
-    <label class="f" for="nbNo">เลขที่บิล (ตามหัวบิลกระดาษ)</label><input id="nbNo" inputmode="numeric" placeholder="เช่น 0149">
+    <div class="row"><div><label class="f" for="nbBook">เล่ม</label><select id="nbBook">${bookOpts(S.nbPreset ? S.nbPreset.book : lastBook().id)}</select></div>
+      <div><label class="f" for="nbNo">เลขที่ (ตามหัวบิล)</label><input id="nbNo" inputmode="numeric" placeholder="เช่น ${nextNo(lastBook().id)}" value="${S.nbPreset ? fmtNo(S.nbPreset.no) : ''}"></div></div>
     <label class="f">วันส่ง</label><div class="chips" style="margin:0">${DAYS.map(d => `<button type="button" class="chip ${d===day?'on':''}" data-nbday="${d}">${d}</button>`).join('')}</div>
     <label class="f" for="nbCust">ลูกค้าของวัน${day}</label><select id="nbCust">${CUST[day].map(c => `<option>${esc(c)}</option>`).join('')}</select>
     <label class="f" for="nbDate">วันที่</label><input id="nbDate" type="date" value="${TODAY}" max="${TODAY}">
@@ -508,7 +616,6 @@ document.addEventListener('click', e => {
   if (d.bf){ S.bf = d.bf; render(); return; }
   if (d.bday){ S.bday = d.bday; render(); return; }
   if (t.id === 'sumOpen'){ openSum(d.id); return; }
-  if (t.id === 'img2'){ $('#imgNote').innerHTML = '<p class="note">ในแอปจริง: กดแล้วได้รูปสรุปยอดค้างแบบด้านบน ไปกดแชร์ส่งเข้า LINE ของลูกค้าได้เลย</p>'; return; }
   if (t.id === 'sumGo'){
     const b0 = B.find(x => x.id === +d.id), c = b0.cust, sum = owedOf(c), amt = Math.round(Number(String($('#payAmt').value).replace(/,/g, '')) * 100) / 100;
     if (!(amt > 0)){ $('#payMsg').textContent = 'ใส่จำนวนเงินที่รับ'; return; }
@@ -523,16 +630,34 @@ document.addEventListener('click', e => {
   if (d.delphoto){ S.delAsk = d.delphoto; S.photoOk = false; redrawPhoto(d.delphoto); return; }
   if (d.delno){ S.delAsk = ''; redrawPhoto(d.delno); return; }
   if (d.delyes){ S.delAsk = ''; S.photoOk = false; if (d.delyes === 'new') S.nbPhoto = null; else B.find(x => x.id === +d.delyes).photo = null; redrawPhoto(d.delyes); $('#photoMsg').textContent = 'ลบรูปแล้ว'; return; }
-  if (t.id === 'newBill'){ S.nbPhoto = null; S.photoOk = false; S.delAsk = ''; newBillForm(); return; }
+  if (t.id === 'newBill'){ S.nbPhoto = null; S.nbPreset = null; S.photoOk = false; S.delAsk = ''; newBillForm(); return; }
+  if (d.gap){
+    const [bk, n] = d.gap.split('-').map(Number), inp = document.querySelector(`[data-gapnote="${d.gap}"]`);
+    SKIP.push({book: bk, no: n, why: d.why, note: inp ? inp.value.trim() : '', date: TODAY}); render(); return;
+  }
+  if (d.gapadd){ const [bk, n] = d.gapadd.split('-').map(Number); S.nbPhoto = null; S.photoOk = false; S.delAsk = ''; S.nbPreset = {book: bk, no: n}; newBillForm(); return; }
+  if (d.unskip){ SKIP.splice(+d.unskip, 1); render(); return; }
+  if (t.id === 'bkAdd'){
+    const id = +$('#bkId').value, from = +$('#bkFrom').value, to = +$('#bkTo').value;
+    if (!(id > 0) || !(from > 0) || !(to >= from)){ $('#bkMsg').textContent = 'ใส่เล่มที่ และเลขที่จาก–ถึง ให้ถูก (ถึง ต้องไม่น้อยกว่า จาก)'; return; }
+    if (BOOKS.some(k => k.id === id)){ $('#bkMsg').textContent = `มีเล่ม ${id} แล้ว`; return; }
+    BOOKS.push({id, from, to}); render(); return;
+  }
+  if (t.id === 'img' || t.id === 'img2'){
+    const b0 = B.find(x => x.id === +d.id), cv = t.id === 'img' ? paintBill(billItems(b0)) : paintBill(sumItems(b0.cust));
+    shareImg(cv, t.id === 'img' ? `บิล ${b0.no ? 'เล่ม ' + b0.book + ' เลขที่ ' + b0.no : b0.cust}` : `ยอดค้าง ${b0.cust}`).then(r => {
+      $('#imgNote').innerHTML = r === 'shared' ? '<div class="ok">เปิดหน้าแชร์แล้ว เลือก LINE แล้วเลือกแชทลูกค้า</div>'
+        : r === 'cancel' ? '' : `<p class="note">เครื่องนี้เปิดหน้าแชร์จากตรงนี้ไม่ได้ (ในลิงก์ claude.ai จะเป็นแบบนี้) กดค้างที่รูปด้านล่าง แล้วเลือกแชร์หรือบันทึกรูป จากนั้นส่งใน LINE</p><img src="${r}" alt="รูปบิลสำหรับส่ง LINE" style="width:100%;border:1px solid var(--line);border-radius:8px">`;
+    });
+    return;
+  }
   if (t.id === 'close'){ closeSheet(); return; }
   if (d.how){ document.querySelectorAll('#payHow button').forEach(b => b.classList.toggle('on', b === t)); return; }
-  if (d.nbday){ const keep = [...document.querySelectorAll('#nbNo,#nbDate,[data-q]')].map(i => [i.id, i.value]); newBillForm(d.nbday); keep.forEach(([id, v]) => { $('#' + id).value = v; }); $('[data-q]').dispatchEvent(new Event('input', {bubbles: true})); return; }
+  if (d.nbday){ const keep = [...document.querySelectorAll('#nbBook,#nbNo,#nbDate,[data-q]')].map(i => [i.id, i.value]); newBillForm(d.nbday); keep.forEach(([id, v]) => { $('#' + id).value = v; }); $('[data-q]').dispatchEvent(new Event('input', {bubbles: true})); return; }
   if (t.id === 'setNoGo'){
-    const b = B.find(x => x.id === +d.id), v = $('#setNo').value.trim();
-    if (!/^\d{1,6}$/.test(v)){ $('#setNoMsg').textContent = 'ใส่เลขที่ตามหัวบิลกระดาษ (ตัวเลข)'; return; }
-    const no = v.padStart(4, '0');
-    if (B.some(x => x.no === no)){ $('#setNoMsg').textContent = `เลขที่ ${no} มีในระบบแล้ว ตรวจเลขบนบิลอีกครั้ง`; return; }
-    b.no = no; openBill(b.id); render(); return;
+    const b = B.find(x => x.id === +d.id), r = checkNo($('#setBook').value, $('#setNo').value.trim(), b.id);
+    if (r.err){ $('#setNoMsg').textContent = r.err; return; }
+    b.book = r.book; b.no = r.no; openBill(b.id); render(); return;
   }
   if (t.id === 'payGo'){
     const b = B.find(x => x.id === +d.id), left = total(b) - paid(b), amt = Math.round(Number($('#payAmt').value) * 100) / 100;
@@ -540,17 +665,17 @@ document.addEventListener('click', e => {
     if (amt > left){ $('#payMsg').textContent = `รับได้ไม่เกินยอดค้าง ${baht(left)}`; return; }
     const how = ($('#payHow .on') || {}).dataset.how || 'สด';
     b.pays.push({date: TODAY, amount: amt, how});
-    E.push({id: nid++, date: TODAY, wallet: 'factory', kind: 'in', cat: AUTO_IN, amount: amt, pot: how === 'โอน' ? 'bank' : 'cash', note: `รับชำระบิล${b.no ? 'เลขที่ ' + b.no : ' ' + b.cust} (${how})`, auto: true});
+    E.push({id: nid++, date: TODAY, wallet: 'factory', kind: 'in', cat: AUTO_IN, amount: amt, pot: how === 'โอน' ? 'bank' : 'cash', note: `รับชำระบิล${b.no ? ' เล่ม ' + b.book + ' เลขที่ ' + b.no : ' ' + b.cust} (${how})`, auto: true});
     openBill(b.id); render(); return;
   }
-  if (t.id === 'img'){ $('#imgNote').innerHTML = '<p class="note">ในแอปจริง: กดแล้วได้รูปบิลแบบด้านบน (มีโลโก้และสถานะล่าสุด) ไปกดแชร์ส่งเข้า LINE ของลูกค้าได้เลย</p>'; return; }
   if (t.id === 'nbSave'){
-    const no = $('#nbNo').value.trim().padStart(4, '0'), q = {};
+    const q = {};
     document.querySelectorAll('[data-q]').forEach(i => { const n = Math.floor(Number(i.value)); if (n > 0) q[i.dataset.q] = n; });
-    if (!/^\d{1,6}$/.test($('#nbNo').value.trim())){ $('#nbMsg').textContent = 'ใส่เลขที่บิลตามหัวบิลกระดาษ (ตัวเลข)'; return; }
-    if (B.some(b => b.no === no)){ $('#nbMsg').textContent = `เลขที่ ${no} มีในระบบแล้ว ตรวจเลขบนบิลอีกครั้ง`; return; }
     if (!Object.keys(q).length){ $('#nbMsg').textContent = 'ใส่จำนวนสินค้าอย่างน้อย 1 อย่าง'; return; }
-    B.push({id: bid++, photo: S.nbPhoto, no, cust: $('#nbCust').value, date: $('#nbDate').value || TODAY, q, pays: []});
+    const r = checkNo($('#nbBook').value, $('#nbNo').value.trim(), -1);
+    if (r.err){ $('#nbMsg').textContent = r.err; return; }
+    const no = r.no; S.nbPreset = null;
+    B.push({id: bid++, photo: S.nbPhoto, book: r.book, no, cust: $('#nbCust').value, date: $('#nbDate').value || TODAY, q, pays: []});
     S.nbPhoto = null; S.bf = 'open'; closeSheet(); render(); return;
   }
   if (d.mon){ S.month = d.mon; render(); return; }
