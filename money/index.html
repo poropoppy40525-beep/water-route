@@ -514,30 +514,28 @@ function paintBill(items){
     if (it.rule){ g.strokeStyle = it.rule; g.lineWidth = it.dash ? 1 : 3; g.setLineDash(it.dash ? [6, 6] : []); g.beginPath(); g.moveTo(P, m); g.lineTo(W - P, m); g.stroke(); g.setLineDash([]); }
     g.font = `${it.b ? 700 : 400} ${it.s || 24}px ${CF}`;
     if (it.r){ g.fillStyle = it.rc || it.c || '#11202b'; g.textAlign = 'right'; g.fillText(it.r, W - P, m); }
-    if (it.l){ g.fillStyle = it.c || '#11202b'; g.textAlign = 'left'; g.fillText(it.l, P, m, it.r ? W - 2 * P - g.measureText(it.r).width - 24 : W - 2 * P); }
+    if (it.l){ const x = P + (it.in || 0); g.fillStyle = it.c || '#11202b'; g.textAlign = 'left'; g.fillText(it.l, x, m, (it.r ? W - P - g.measureText(it.r).width - 24 : W - P) - x); }
     y += h;
   });
   return c;
 }
-const ST_C = {un: '#c0392b', part: '#b26a00', paid: '#1a8a4a'};
-function billItems(b){
-  const left = total(b) - paid(b);
-  return [{l: 'โรงงานน้ำดื่ม (ตัวอย่าง)', b: 1, s: 30, h: 50, r: b.no ? `เล่ม ${b.book} เลขที่ ${b.no}` : '', rc: '#5b6b78'},
-    {l: 'บิลเงินเชื่อ', s: 20, c: '#5b6b78', h: 30}, {rule: '#11202b', h: 18},
-    {l: `ชื่อ ${b.cust}`, b: 1, s: 26}, {l: `วันที่ ${thDate(b.date)} · ลูกค้าวัน${custDay(b.cust) || 'ไม่ระบุ'}`, c: '#5b6b78'}, {rule: '#d6e0e8', dash: 1, h: 14},
-    ...Object.keys(b.q).filter(k => b.q[k]).map(k => ({l: `${PNAME[k]} ${b.q[k]} × ${PRICE[k]}`, r: baht(b.q[k] * PRICE[k])})),
-    {rule: '#d6e0e8', dash: 1, h: 14}, {l: 'รวม', r: baht(total(b)), b: 1, s: 28, h: 48},
-    ...b.pays.map(p => ({l: `รับชำระ ${thDate(p.date)} (${p.how})`, r: '−' + baht(p.amount), rc: '#1a8a4a'})),
-    ...(b.pays.length ? [{l: 'คงเหลือ', r: baht(left), b: 1, s: 28, h: 48}] : []),
-    {l: stLabel(b), b: 1, s: 26, c: ST_C[status(b)], h: 52}];
-}
-function sumItems(c){
-  const ob = openOf(c);
-  return [{l: 'โรงงานน้ำดื่ม (ตัวอย่าง)', b: 1, s: 30, h: 50, r: thDate(TODAY), rc: '#5b6b78'},
-    {l: 'สรุปยอดค้างชำระ', s: 20, c: '#5b6b78', h: 30}, {rule: '#11202b', h: 18},
-    {l: `ชื่อ ${c}`, b: 1, s: 26}, {l: `ลูกค้าวัน${custDay(c) || 'ไม่ระบุ'}`, c: '#5b6b78'}, {rule: '#d6e0e8', dash: 1, h: 14},
-    ...ob.map(b => ({l: `${b.no ? 'เล่ม ' + b.book + ' เลขที่ ' + b.no : 'บิล'} · ${thDate(b.date)}${paid(b) ? ' (จ่ายแล้ว ' + baht(paid(b)) + ')' : ''}`, r: baht(total(b) - paid(b))})),
-    {rule: '#d6e0e8', dash: 1, h: 14}, {l: `รวมค้างทั้งหมด ${ob.length} บิล`, r: baht(owedOf(c)), b: 1, s: 28, h: 52, rc: '#c0392b'}];
+// รูปบิลแบบเดียว ใช้ทั้งค้างใบเดียวและหลายใบ: มุมขวาบน = วันที่ส่ง, ไม่แสดงเล่ม, ไม่มีคำว่า "ยังไม่จ่าย"
+function billImgItems(cust, bills){
+  const multi = bills.length > 1, rule = {rule: '#d6e0e8', dash: 1, h: 14};
+  const out = [{l: 'โรงงานน้ำดื่ม (ตัวอย่าง)', b: 1, s: 30, h: 50, r: thDate(TODAY), rc: '#5b6b78'},
+    {l: 'ยอดค้างชำระ', s: 20, c: '#5b6b78', h: 30}, {rule: '#11202b', h: 18},
+    {l: `ชื่อ ${cust}`, b: 1, s: 26}, {l: `ลูกค้าวัน${custDay(cust) || 'ไม่ระบุ'}`, c: '#5b6b78'}, rule];
+  let left = 0;
+  bills.forEach(b => {
+    const bl = total(b) - paid(b); left += bl;
+    out.push({l: b.no ? `บิลเลขที่ ${b.no} วันที่ ${thDate(b.date)}` : `บิลวันที่ ${thDate(b.date)}`, b: 1, h: 46});
+    Object.keys(b.q).filter(k => b.q[k]).forEach(k => out.push({l: `${PNAME[k]} ${b.q[k]} × ${PRICE[k]}`, r: baht(b.q[k] * PRICE[k]), in: 24}));
+    if (multi || b.pays.length) out.push({l: multi ? 'รวมบิลนี้' : 'รวม', r: baht(total(b)), in: 24, b: !b.pays.length});
+    b.pays.forEach(p => out.push({l: `หักที่จ่ายแล้ว ${thDate(p.date)}`, r: '−' + baht(p.amount), rc: '#1a8a4a', in: 24}));
+    if (multi && b.pays.length) out.push({l: 'คงเหลือบิลนี้', r: baht(bl), in: 24, b: 1});
+  });
+  out.push(rule, {l: !multi && bills[0].pays.length ? 'คงเหลือ' : 'รวมทั้งหมด', r: baht(left), b: 1, s: 28, h: 52});
+  return out;
 }
 // แชร์รูปผ่านหน้าแชร์ของมือถือ (เลือก LINE ได้) คืน 'shared' | 'cancel' | dataURL ของรูป (ถ้าแชร์ตรงไม่ได้)
 async function shareImg(canvas, name){
@@ -545,7 +543,7 @@ async function shareImg(canvas, name){
   for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
   const file = new File([u8], name.replace(/[\\/:*?"<>|]/g, '-') + '.png', {type: 'image/png'});
   try {
-    if (navigator.canShare && navigator.canShare({files: [file]})){ await navigator.share({files: [file], title: name}); return 'shared'; }
+    if (navigator.canShare && navigator.canShare({files: [file]})){ await navigator.share({files: [file]}); /* ส่งแค่รูป ไม่ใส่ title/text เพื่อไม่ให้มีข้อความติดไปใน LINE */ return 'shared'; }
   } catch (e){ if (e && e.name === 'AbortError') return 'cancel'; }
   return url;
 }
@@ -644,8 +642,8 @@ document.addEventListener('click', e => {
     BOOKS.push({id, from, to}); render(); return;
   }
   if (t.id === 'img' || t.id === 'img2'){
-    const b0 = B.find(x => x.id === +d.id), cv = t.id === 'img' ? paintBill(billItems(b0)) : paintBill(sumItems(b0.cust));
-    shareImg(cv, t.id === 'img' ? `บิล ${b0.no ? 'เล่ม ' + b0.book + ' เลขที่ ' + b0.no : b0.cust}` : `ยอดค้าง ${b0.cust}`).then(r => {
+    const b0 = B.find(x => x.id === +d.id), cv = paintBill(billImgItems(b0.cust, t.id === 'img' ? [b0] : openOf(b0.cust)));
+    shareImg(cv, `ยอดค้าง ${b0.cust}`).then(r => {
       $('#imgNote').innerHTML = r === 'shared' ? '<div class="ok">เปิดหน้าแชร์แล้ว เลือก LINE แล้วเลือกแชทลูกค้า</div>'
         : r === 'cancel' ? '' : `<p class="note">เครื่องนี้เปิดหน้าแชร์จากตรงนี้ไม่ได้ (ในลิงก์ claude.ai จะเป็นแบบนี้) กดค้างที่รูปด้านล่าง แล้วเลือกแชร์หรือบันทึกรูป จากนั้นส่งใน LINE</p><img src="${r}" alt="รูปบิลสำหรับส่ง LINE" style="width:100%;border:1px solid var(--line);border-radius:8px">`;
     });
